@@ -8,7 +8,7 @@
     <RootNamespace>Hilfeknopf.Empfaenger</RootNamespace>
     <ApplicationIcon>..\Hilfeknopf.Oberflaeche\hilfeknopf.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <Version>0.7.0</Version>
+    <Version>0.7.1</Version>
   </PropertyGroup>
 
   <ItemGroup>

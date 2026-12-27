@@ -27,7 +27,7 @@ a { color: var(--akzent); }
 .leiste svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .marke-name { display: flex; justify-content: center; color: #fff; }
 .marke-name svg { width: 1.9rem; height: 1.9rem; }
-.marke-name circle:last-child { fill: #4ea3f5; stroke: #4ea3f5; }
+.marke-name circle:last-child { fill: #ff8a00; stroke: #ff8a00; }
 .leiste nav { display: grid; gap: .25rem; }
 .leiste nav a { position: relative; display: grid; justify-items: center; gap: .15rem; padding: .5rem .2rem; border-radius: 8px; color: inherit; text-decoration: none; font-size: .8rem; }
 .leiste nav a:hover { background: rgb(255 255 255 / 8%); color: #fff; }

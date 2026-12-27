@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace Hilfeknopf.Oberflaeche {
     /// <summary>
-    /// Bewegt das Logo über der Navigation wie animiert.svg aus Edition 8: Der äußere Ring dreht sich in 7,2 Sekunden,
+    /// Bewegt das Logo über der Navigation wie das orange animiert.svg aus Edition 8: Der äußere Ring dreht sich in 7,2 Sekunden,
     /// der innere gegenläufig in 10,8 Sekunden, der Kern steht. Maße und Farben gelten für die Zeichenfläche 200 × 200.
     /// </summary>
     internal sealed class LogoAnimation : IDisposable {
@@ -62,8 +62,8 @@ namespace Hilfeknopf.Oberflaeche {
             g.DrawImage(core, area);
             g.TranslateTransform(area.X + area.Width / 2f, area.Y + area.Height / 2f);
             g.ScaleTransform(area.Width / 200f, area.Height / 200f);
-            DrawRing(g, Color.FromArgb(0x27, 0x93, 0xFF), 14f, 92f, 4, -78f, 66f, seconds / OuterSeconds);
-            DrawRing(g, Color.FromArgb(0x68, 0xCC, 0xFF), 7f, 75f, 6, -20f, 40f, -seconds / InnerSeconds);
+            DrawRing(g, Color.FromArgb(0xFF, 0x8A, 0x00), 14f, 92f, 4, -78f, 66f, seconds / OuterSeconds);
+            DrawRing(g, Color.FromArgb(0xFF, 0xBE, 0x60), 7f, 75f, 6, -20f, 40f, -seconds / InnerSeconds);
             g.Restore(state);
 
             if (moving && !timer.Enabled) {
