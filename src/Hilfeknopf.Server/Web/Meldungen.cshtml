@@ -1,0 +1,38 @@
+@page "/meldungen"
+@model MeldungenModel
+@{
+    ViewData["Title"] = "Meldungen";
+    ViewData["Bereich"] = "meldungen";
+}
+<div class="kopf">
+    <h1>@(Model.Kunde?.Name ?? "Meldungen")</h1>
+    @if (!Model.Gesucht && Model.Woche is null) {
+        <nav class="reiter" aria-label="Auswahl">
+            <a asp-page="/Meldungen" asp-route-kunde="@Model.Kunde?.Id" asp-route-alle="" aria-current="@(Model.Alle ? null : "page")">Offen</a>
+            <a asp-page="/Meldungen" asp-route-kunde="@Model.Kunde?.Id" asp-route-alle="true" aria-current="@(Model.Alle ? "page" : null)">Alle</a>
+        </nav>
+    }
+</div>
+<form method="post" class="suche" role="search">
+    <input type="hidden" name="kunde" value="@Model.Kunde?.Id">
+    <input type="search" name="suche" value="@Model.Suche" maxlength="@MeldungenModel.SucheZeichen" aria-label="Meldungen durchsuchen" placeholder="Text, Notiz, Kunde oder Computer">
+    <button>Suchen</button>
+</form>
+@if (Model.Kunde is not null) {
+    <p><a asp-page="/Kunde" asp-route-id="@Model.Kunde.Id">Zur Kundenakte</a></p>
+}
+@if (Model.Woche is { } woche) {
+    <p>Eingegangen in der Woche ab @Ansicht.Datum(woche). <a asp-page="/Meldungen" asp-route-kunde="@Model.Kunde?.Id" asp-route-alle="true" asp-route-woche="">Alle zeigen</a></p>
+}
+@if (Model.Gesucht) {
+    <p>@(Model.Liste.Count == 1 ? "1 Treffer" : $"{Model.Liste.Count} Treffer") für „@Model.Suche“, auch unter Erledigtem.
+        <a asp-page="/Meldungen" asp-route-kunde="@Model.Kunde?.Id" asp-route-gesucht="">Suche beenden</a></p>
+} else if (Model.Liste.Count == 0) {
+    <p class="leer">@(Model.Alle ? "Noch keine Meldungen." : "Nichts offen.")</p>
+}
+<div id="liste" class="karte flaeche">
+    <partial name="_Meldungsliste" model="Model.Liste" />
+</div>
+@if (Model.Liste.Count == Meldungen.JeAntwort) {
+    <p class="leise">Gezeigt werden höchstens @Meldungen.JeAntwort Meldungen. Ältere findest du über die Suche.</p>
+}

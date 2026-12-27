@@ -1,0 +1,42 @@
+@* In der Kundenakte (ViewData["Kurz"]) stehen weder Kunde noch Knöpfe, dafür das Problem als Überschrift. *@
+@model IEnumerable<Listenzeile>
+@{
+    var kurz = ViewData["Kurz"] is true;
+    var hier = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
+<ul class="liste">
+    @foreach (var z in Model) {
+        var m = z.Meldung;
+        var (kante, art, text) = Ansicht.Zeile(z);
+        var geraet = Ansicht.Geraet(z.Rechner, z.Benutzer);
+        var neu = m.Status == MeldungsStatus.Angekommen;
+        var fertig = m.Status == MeldungsStatus.Erledigt;
+        var telefon = Ansicht.Telefonlink(m.Rueckruf) is { } eigene ? (Link: eigene, Nummer: m.Rueckruf) : (Link: Ansicht.Telefonlink(z.KundeTelefon), Nummer: z.KundeTelefon);
+        <li class="@kante">
+            @if (kurz) {
+                <a class="stelle text" href="/meldung/@m.Id" data-oeffnen>@m.Text</a>
+            } else {
+                <span class="wer"><a class="stelle" asp-page="/Meldung" asp-route-id="@m.Id"><b>@m.Kunde</b></a> <span class="leise">@geraet</span></span>
+            }
+            <span class="was">
+                @if (!kurz) {<span class="text">@m.Text</span>}
+                <span class="status @art">@text</span>
+                @if (!fertig && z.Auffaellig.Count > 0) {<span class="leise">@string.Join(", ", z.Auffaellig)</span>}
+                @if (z.Notiz is not null) {<span class="leise text">Notiz: @z.Notiz</span>}
+            </span>
+            <span class="zeit">@Ansicht.Zeit(m.EingegangenUm)@(kurz && geraet is not null && ViewData["Ein Computer"] is not true ? $", {z.Rechner}" : "")</span>
+            @if (!kurz && !fertig) {
+                <div class="knoepfe">
+                    @if (neu || m is { Status: MeldungsStatus.Gesehen, BestaetigtPer: Weg.Telefon }) {
+                        <form method="post" asp-page="/Index" asp-page-handler="Gesehen"><input type="hidden" name="id" value="@m.Id"><input type="hidden" name="zurueck" value="@hier"><button>Gesehen</button></form>
+                    }
+                    @if (telefon.Link is not null) {<a class="knopf" href="@telefon.Link" title="@telefon.Nummer">Anrufen</a>}
+                    @if (Mailadresse.Link(m.Mail, m.Abgleichnummer) is { } mail) {<a class="knopf" href="@mail" title="@m.Mail">E-Mail</a>}
+                    @foreach (var ziel in m.AnyDesk.Where(a => a.Adresse() is not null).Take(2)) {
+                        <a class="knopf" href="@ziel.Adresse()" title="@ziel.LesbareId() @ziel.Hinweis">@ziel.Name</a>
+                    }
+                </div>
+            }
+        </li>
+    }
+</ul>

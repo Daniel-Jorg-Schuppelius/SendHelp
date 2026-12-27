@@ -1,0 +1,90 @@
+@page "/kunden/{id:long}"
+@model KundeModel
+@{
+    var k = Model.Kunde;
+    ViewData["Title"] = k.Name;
+    ViewData["Bereich"] = "kunden";
+    var telefon = Ansicht.Telefonlink(k.Telefon);
+}
+<p class="weg"><a href="/kunden">Kunden</a></p>
+<div class="kopf">
+    <h1>@k.Name</h1>
+    <div class="knoepfe rechts">
+        @if (telefon is not null) {
+            <a class="knopf" href="@telefon">Anrufen <span class="id">@k.Telefon</span></a>
+        }
+        <a class="knopf" href="/neu?kunde=@k.Id">Neue Meldung</a>
+        <a class="knopf" href="/termin?kunde=@k.Id">Neuer Termin</a>
+        <a class="knopf" href="/kunden/@k.Id/einstellungen">Einstellungen</a>
+    </div>
+</div>
+@if (k.Ansprechpartner is not null || telefon is null && k.Telefon is not null) {
+    <p>@k.Ansprechpartner @(telefon is null ? k.Telefon : null)</p>
+}
+@if (Model.Fehler is not null) {
+    <p class="fehler" role="alert">@Model.Fehler</p>
+}
+@if (k.Notiz is not null) {
+    <p class="kundennotiz">@k.Notiz</p>
+}
+<details class="kontakt">
+    <summary>Kontakt und Notiz @(k.Notiz is null && k.Ansprechpartner is null && k.Telefon is null ? "eintragen" : "ändern")</summary>
+    <form method="post" asp-page-handler="Kontakt" class="formular schmal">
+        <label>Ansprechpartner <input name="ansprechpartner" value="@k.Ansprechpartner" maxlength="@KundenGrenzen.Ansprechpartner"></label>
+        <label>Telefon <input name="telefon" type="tel" value="@k.Telefon" maxlength="@KundenGrenzen.Telefon"></label>
+        <label>Notiz, nur für dich <textarea name="notiz" rows="6" maxlength="@KundenGrenzen.Notiz">@k.Notiz</textarea></label>
+        <p class="leise">Bitte keine Kennwörter eintragen.</p>
+        <button>Speichern</button>
+    </form>
+</details>
+
+<div class="nebeneinander">
+    <section class="karte">
+        <h2 id="computer">Computer</h2>
+        @if (Model.Computer.Count == 0) {
+            <p class="leer">Noch kein Computer angemeldet.</p>
+        }
+        <ul class="zeilen">
+            @foreach (var c in Model.Computer) {
+                <li class="@(c.Gesperrt ? "gesperrt" : null)">
+                    <div>
+                        <b>@c.Rechner</b> @c.Benutzer @if (c.Gesperrt) {<span class="marke">Gesperrt</span>}
+                        @foreach (var hinweis in c.Auffaellig.Where(h => !h.StartsWith("Laufwerk ", StringComparison.Ordinal))) {<span class="marke stoert">@hinweis</span>}
+                        @if (c.Laufwerke.Count > 0) {<partial name="_Laufwerke" model="c.Laufwerke" />}
+                        <small>@if (c.Windows is not null) {@(c.Windows + ". ")}Zuletzt verbunden @Ansicht.Zeit(c.ZuletztUm).@if (c.Stand is { } stand) {@($" Angaben aus der Meldung vom {Ansicht.Zeit(stand)}.")}</small>
+                    </div>
+                    <div class="knoepfe">
+                        @foreach (var ziel in c.AnyDesk.Where(a => a.Adresse() is not null)) {
+                            <a class="knopf" href="@ziel.Adresse()" title="@ziel.LesbareId() @ziel.Hinweis">@ziel.Name</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="karte">
+        <div class="kopf"><h2>Verlauf</h2><a class="rechts" asp-page="/Meldungen" asp-route-kunde="@k.Id" asp-route-alle="true">Alle zeigen</a></div>
+        @if (Model.Verlauf.Count == 0) {
+            <p class="leer">Noch keine Meldungen.</p>
+        }
+        <partial name="_Meldungsliste" model="Model.Verlauf" view-data='new ViewDataDictionary(ViewData) { ["Kurz"] = true }' />
+    </section>
+    <section class="karte">
+        <h2>Termine</h2>
+        @if (Model.Termine.Count == 0) {
+            <p class="leer">Keine Termine.</p>
+        }
+        <partial name="_Terminliste" model="Model.Termine" />
+    </section>
+    <section class="karte">
+        <h2 id="zeit">Zeit</h2>
+        <table class="vergleich">
+            <tr><th scope="row">@Ansicht.Monat(Ansicht.Heute)</th><td>@Zeiten.Dauer(Model.Zeiten.Sum(z => z.Minuten))</td></tr>
+            <tr><th scope="row">@Ansicht.Monat(Ansicht.Heute.AddMonths(-1))</th><td>@Zeiten.Dauer(Model.ZeitenVormonat.Sum(z => z.Minuten))</td></tr>
+        </table>
+        <p><a href="/zeiten">Alle Zeiten</a></p>
+        <h3>Zeit ohne Meldung eintragen</h3>
+        <p class="leise">Etwa für einen Termin vor Ort.</p>
+        <partial name="_Zeitformular" />
+    </section>
+</div>

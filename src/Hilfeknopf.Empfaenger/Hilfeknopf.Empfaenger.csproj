@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>SendHelp</AssemblyName>
+    <RootNamespace>Hilfeknopf.Empfaenger</RootNamespace>
+    <ApplicationIcon>..\Hilfeknopf.Oberflaeche\hilfeknopf.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <Version>0.7.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Hilfeknopf.Oberflaeche" />
+    <ProjectReference Include="..\Hilfeknopf.Oberflaeche\Hilfeknopf.Oberflaeche.csproj" />
+    <ProjectReference Include="..\Hilfeknopf.Vertrag\Hilfeknopf.Vertrag.csproj" />
+    <InternalsVisibleTo Include="Hilfeknopf.Empfaenger.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,44 @@
+[Unit]
+Description=Hilfe-Knopf Dienst
+# Ohne den verschlüsselten Bereich startet der Dienst nicht, sonst legte er eine leere Datenbank im Klartext an.
+Requires=hilfeknopf-tresor.service
+After=network.target hilfeknopf-tresor.service
+
+[Service]
+# Eigener Benutzer, und der Ordner liegt nicht im Webverzeichnis.
+User=hilfeknopf
+Group=hilfeknopf
+EnvironmentFile=/srv/hilfeknopf/einstellungen.env
+ExecStart=/srv/hilfeknopf/programm/hilfeknopf-server
+WorkingDirectory=/srv/hilfeknopf/programm
+Restart=on-failure
+RestartSec=5
+
+UMask=0077
+
+# Der Dienst teilt sich den Server mit Webs und Mail. Eine Lücke in ihm soll dort nichts erreichen.
+# MemoryDenyWriteExecute fehlt absichtlich: .NET übersetzt seinen Code erst beim Laufen.
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Von /srv sieht der Dienst nur seinen eigenen Ordner, und schreiben darf er nur in daten.
+TemporaryFileSystem=/srv:ro
+BindReadOnlyPaths=/srv/hilfeknopf
+BindPaths=/srv/hilfeknopf/daten
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/var/www -/var/vmail
+MemoryMax=1G
+# Der Auslagerungsspeicher ist unverschlüsselt. Meldungen sollen dort und in Speicherabbildern nicht landen.
+MemorySwapMax=0
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

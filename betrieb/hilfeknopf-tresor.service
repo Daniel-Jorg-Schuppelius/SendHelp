@@ -1,0 +1,12 @@
+[Unit]
+Description=Verschlüsselter Bereich des Hilfe-Knopfs
+Wants=network-online.target
+After=network-online.target local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/hilfeknopf-tresor auf
+ExecStop=/usr/local/sbin/hilfeknopf-tresor zu
+# Wartet notfalls, bis die Synology da ist.
+TimeoutStartSec=infinity

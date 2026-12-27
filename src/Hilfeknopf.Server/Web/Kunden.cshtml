@@ -1,0 +1,39 @@
+@page "/kunden"
+@model KundenModel
+@{
+    ViewData["Title"] = "Kunden";
+    ViewData["Bereich"] = "kunden";
+}
+<h1>Kunden</h1>
+<partial name="_Einmalig" model="Model.Neu" />
+@if (Model.Fehler is not null) {
+    <p class="fehler" role="alert">@Model.Fehler</p>
+}
+@if (Model.Liste.Count == 0) {
+    <p class="leer">Noch kein Kunde angelegt.</p>
+} else {
+    <div class="karte rollbar">
+        <table class="daten">
+            <thead><tr><th scope="col">Kunde</th><th scope="col">Telefon</th><th scope="col" class="zahl">Computer</th><th scope="col" class="zahl">Offen</th><th scope="col">Zuletzt verbunden</th><th scope="col" class="nur-breit">Notiz</th></tr></thead>
+            <tbody>
+                @foreach (var k in Model.Liste) {
+                    var telefon = Ansicht.Telefonlink(k.Telefon);
+                    <tr>
+                        <th scope="row"><a asp-page="/Kunde" asp-route-id="@k.Id">@k.Name</a>@if (k.Ansprechpartner is not null) {<small>@k.Ansprechpartner</small>}</th>
+                        <td>@if (telefon is not null) {<a href="@telefon">@k.Telefon</a>} else {@k.Telefon}</td>
+                        <td class="zahl">@k.Computer</td>
+                        <td class="zahl">@if (k.Offene > 0) {<span class="anzahl">@k.Offene</span>} else {<span>0</span>}</td>
+                        <td>@(k.ZuletztUm is { } um ? Ansicht.Zeit(um) : "noch nie")</td>
+                        <td class="nur-breit"><span class="text">@k.Notiz</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+<h2>Kunde anlegen</h2>
+<form method="post" class="karte reihe schmal">
+    <label class="breit">Name <input name="name" maxlength="@Grenzen.Name" required></label>
+    <partial name="_Codedauer" />
+    <button class="haupt">Anlegen</button>
+</form>

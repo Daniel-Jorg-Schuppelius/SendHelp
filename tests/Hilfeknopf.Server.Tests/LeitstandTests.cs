@@ -1,0 +1,195 @@
+using System.Net;
+using Hilfeknopf.Server.Alarm;
+using Hilfeknopf.Vertrag;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hilfeknopf.Server.Tests;
+
+/// <summary>Leitstand, Uhr, selbst angelegte Meldungen, Suche und das Warten auf Änderungen.</summary>
+public sealed class LeitstandTests : Webtest {
+    private T Dienst<T>() where T : notnull => _dienst.Services.GetRequiredService<T>();
+
+    private async Task<string> Text(string seite) => WebUtility.HtmlDecode(await _browser.GetStringAsync(seite));
+
+    private void Spaeter(double minuten) => _dienst.Uhr.Jetzt += TimeSpan.FromMinutes(minuten);
+
+    private Task<HttpResponseMessage> UhrSetzen(Guid id, bool starten) =>
+        Absenden(_browser, $"/meldung/{id}", $"/meldung/{id}?handler=Uhr", ("starten", starten ? "true" : "false"));
+
+    private async Task<Guid> Notieren(params (string, string)[] felder) {
+        var antwort = await Absenden(_browser, "/neu", "/neu", felder);
+        Assert.Equal(HttpStatusCode.Redirect, antwort.StatusCode);
+        return Guid.Parse(antwort.Headers.Location!.OriginalString["/meldung/".Length..]);
+    }
+
+    [Fact]
+    public async Task StartZeigtWasAlsNaechstesDranIstUndHeuteErledigtes() {
+        var (platz, erste) = await Meldung("Drucker klemmt");
+        await Angemeldet();
+        Spaeter(5);
+        var dringend = _dienst.Meldung(text: "Nichts geht mehr") with { Dringlichkeit = Dringlichkeit.Arbeitsunfaehig };
+        (await platz.Melden(dringend)).EnsureSuccessStatusCode();
+        Assert.Contains($"data-quelle=\"/meldung/{dringend.Id}\"", await Text("/"), StringComparison.Ordinal);
+        var andere = await Text($"/meldung/{erste}");
+        Assert.Contains($"data-quelle=\"/meldung/{erste}\"", andere, StringComparison.Ordinal);
+        Assert.Contains("Nichts geht mehr", andere, StringComparison.Ordinal); // Die Liste bleibt daneben stehen.
+
+        // Nach dem Erledigen geht es mit der nächsten weiter.
+        var fertig = await Absenden(_browser, "/", $"/meldung/{dringend.Id}?handler=Abschliessen", ("erledigt", "true"));
+        Assert.Equal("/", fertig.Headers.Location!.OriginalString);
+        var start = await Text("/");
+        Assert.Contains($"data-quelle=\"/meldung/{erste}\"", start, StringComparison.Ordinal);
+        Assert.Contains("Heute erledigt", start, StringComparison.Ordinal);
+        Spaeter(24 * 60);
+        await _browser.GetAsync("/");
+        Assert.Empty(Dienst<Meldungen>().ErledigtSeit(_dienst.Uhr.Jetzt.UtcDateTime.AddHours(-10), 20));
+    }
+
+    [Fact]
+    public async Task EsLaeuftHoechstensEineUhrUndPausenZaehlenNicht() {
+        var (platz, a) = await Meldung("Erste");
+        var zweite = _dienst.Meldung(text: "Zweite");
+        (await platz.Melden(zweite)).EnsureSuccessStatusCode();
+        await Angemeldet();
+        var uhren = Dienst<Uhren>();
+        await UhrSetzen(a, true);
+        Spaeter(10);
+        await UhrSetzen(a, true); // Ein zweiter Klick beginnt nicht von vorn.
+        Spaeter(2);
+        await UhrSetzen(zweite.Id, true);
+        Assert.Equal(zweite.Id, uhren.Laufende()!.MeldungId);
+        Spaeter(30);
+        await UhrSetzen(zweite.Id, false);
+        Assert.Null(uhren.Laufende());
+        Spaeter(60);
+        await UhrSetzen(a, true);
+        Spaeter(3);
+        Assert.Equal((15, true), (uhren.Stand(a)!.Minuten, uhren.Stand(a)!.Laeuft));
+        Assert.Equal((30, false), (uhren.Stand(zweite.Id)!.Minuten, uhren.Stand(zweite.Id)!.Laeuft));
+        var seite = await Text("/kunden"); // Auf jeder Seite zu sehen.
+        Assert.Contains("0:15:00", seite, StringComparison.Ordinal);
+        Assert.False(uhren.Starten(Guid.NewGuid()));
+    }
+
+    [Theory]
+    [InlineData("20", "20", "false", 0, true)]   // Nur die Notiz gespeichert: Die Uhr läuft weiter.
+    [InlineData("20", "20", "true", 20, false)]  // Erledigt mit der Zeit der Uhr.
+    [InlineData("35", "20", "true", 35, false)]  // Von Hand geändert.
+    [InlineData("35", "20", "false", 35, false)] // Eingetragen, damit ist die Zeit der Uhr verbraucht.
+    [InlineData("", "20", "true", 0, false)]     // Absichtlich geleert.
+    [InlineData("", "", "true", 20, false)]      // Die Uhr lief erst nach dem Laden der Seite los.
+    public async Task UhrUndEingetrageneMinutenZaehlenNieDoppelt(string minuten, string ausUhr, string erledigt, int eingetragen, bool uhrBleibt) {
+        var (_, id) = await Meldung();
+        await Angemeldet();
+        await UhrSetzen(id, true);
+        Spaeter(20);
+        Assert.Contains("name=\"ausUhr\" value=\"20\"", await Text($"/meldung/{id}"), StringComparison.Ordinal);
+        await Absenden(_browser, $"/meldung/{id}", $"/meldung/{id}?handler=Abschliessen",
+            ("notiz", "Notiz"), ("minuten", minuten), ("ausUhr", ausUhr), ("erledigt", erledigt));
+        Assert.Equal(eingetragen, Dienst<Zeiten>().ZurMeldung(id).Sum(z => z.Minuten));
+        Assert.Equal(uhrBleibt, Dienst<Uhren>().Stand(id) is not null);
+        Assert.Equal("Notiz", Dienst<Meldungen>().Einzelheiten(id)!.Notiz);
+    }
+
+    [Fact]
+    public async Task ImEmpfaengerErledigtTraegtDieGelaufeneZeitEin() {
+        var (_, id) = await Meldung();
+        Dienst<Uhren>().Starten(id);
+        Spaeter(12);
+        var empfaenger = _dienst.Empfaenger();
+        for (var i = 0; i < 2; i++) { // Ein wiederholtes "Erledigt" trägt nichts doppelt ein.
+            (await empfaenger.Setzen(id, MeldungsStatus.Erledigt)).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(12, Assert.Single(Dienst<Zeiten>().ZurMeldung(id)).Minuten);
+        Assert.Null(Dienst<Uhren>().Laufende());
+        Assert.False(Dienst<Uhren>().Starten(id));
+    }
+
+    [Fact]
+    public async Task SelbstNotiertesLoestKeinenAlarmAusUndZaehltNichtAlsComputer() {
+        var (platz, _) = await Meldung();
+        await Angemeldet();
+        Assert.Contains("PC-07, anna", await Text("/neu"), StringComparison.Ordinal);
+        var id = await Notieren(("wo", "k1"), ("text", "Ruft wegen der Rechnung an"), ("herkunft", "Telefon"), ("dringlichkeit", "Arbeitsunfaehig"), ("uhrStarten", "true"));
+        Assert.Equal(id, Dienst<Uhren>().Laufende()!.MeldungId);
+        Assert.DoesNotContain(Dienst<Alarmspeicher>().Offene(), o => o.Id == id);
+        var kunde = Dienst<Kunden>().Lesen(1)!;
+        Assert.Equal((1, 2), (kunde.Computer, kunde.Offene));
+        Assert.Single(Dienst<Kunden>().Computer(1));
+        Assert.Single(_dienst.Zugaenge.Arbeitsplaetze());
+        Assert.Equal(1, _dienst.Zugaenge.KundeUmfang("Muster & Söhne")!.Arbeitsplaetze);
+
+        // Eine zweite ohne Computer nimmt denselben internen Platz, eine mit Computer den echten.
+        await Notieren(("wo", "k1"), ("text", "Noch etwas"), ("herkunft", "Mail"), ("dringlichkeit", "Frage"));
+        var nummer = _dienst.Zugaenge.Arbeitsplaetze()[0].Id;
+        var amPc = await Notieren(("wo", $"c1-{nummer}"), ("text", "Maus klemmt"), ("herkunft", "Persoenlich"), ("dringlichkeit", "Frage"));
+        using (var db = Dienst<Datenbank>().Oeffnen()) {
+            Assert.Equal(2, db.Wert<long>("SELECT COUNT(*) FROM arbeitsplaetze"));
+        }
+        Assert.Contains("<b>PC-07</b>", await Text($"/meldung/{amPc}"), StringComparison.Ordinal);
+        var seite = await Text($"/meldung/{id}");
+        Assert.Contains("Von dir notiert", seite, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hinweis an den Kunden", seite, StringComparison.Ordinal);
+        // Der Kunde kommt nicht daran, der Empfänger am PC zeigt sie als schon gesehen.
+        Assert.Equal(HttpStatusCode.NotFound, (await platz.GetAsync($"/api/v1/meldungen/{id}")).StatusCode);
+        Assert.Equal(3, (await _dienst.Empfaenger().Liste()).Meldungen.Count(m => m.Status == MeldungsStatus.Gesehen));
+        Assert.Null(Dienst<Statistik>().Rechnen().Monat.Reaktion);
+        (await platz.GetAsync("/api/v1/info")).EnsureSuccessStatusCode();
+    }
+
+    [Theory]
+    [InlineData("", "Text")]
+    [InlineData("k99", "Text")]
+    [InlineData("c1-99", "Text")]
+    [InlineData("c2-1", "Text")] // Computer eines anderen Kunden
+    [InlineData("k1x", "Text")]
+    [InlineData("k1", "  ")]
+    public async Task UnvollstaendigeEigeneMeldungWirdNichtAngelegt(string wo, string text) {
+        await Meldung();
+        _dienst.Zugaenge.KundeAnlegen("Andere");
+        await Angemeldet();
+        var antwort = await Absenden(_browser, "/neu", "/neu", ("wo", wo), ("text", text), ("rueckruf", "0331 99"));
+        var seite = await antwort.Content.ReadAsStringAsync();
+        Assert.Contains("role=\"alert\"", seite, StringComparison.Ordinal);
+        Assert.Contains("0331 99", seite, StringComparison.Ordinal);
+        Assert.Single(Dienst<Meldungen>().Liste(nurOffene: false));
+    }
+
+    [Fact]
+    public async Task SucheFindetKundeNummerComputerUndMeldung() {
+        var (_, id) = await Meldung("Drucker im Flur klemmt");
+        Dienst<Kunden>().KontaktSpeichern(1, "Frau Beispiel", "+49 (0)331 1234-56", null);
+        await Angemeldet();
+        async Task<string> Suchen(string suche) =>
+            WebUtility.HtmlDecode(await (await Absenden(_browser, "/suche", "/suche", ("suche", suche))).Content.ReadAsStringAsync());
+        foreach (var suche in new[] { "söhne", "BEISPIEL", "0331 123456", "0049331123456", "331/1234" }) {
+            Assert.Contains("href=\"/kunden/1\"", await Suchen(suche), StringComparison.Ordinal);
+        }
+        Assert.Contains("href=\"/kunden/1#computer\"", await Suchen("pc-07"), StringComparison.Ordinal);
+        Assert.Contains($"href=\"/meldung/{id}\"", await Suchen("flur drucker"), StringComparison.Ordinal);
+        foreach (var suche in new[] { "0332 123456", "gibtesnicht" }) {
+            Assert.Contains("Nichts gefunden", await Suchen(suche), StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("href=\"/kunden/1\"", await Suchen("s"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OffeneSeiteErfaehrtSofortVonNeuem() {
+        var (platz, id) = await Meldung();
+        await Angemeldet();
+        var marke = await _browser.GetStringAsync("/live?marke=alt");
+        Assert.Contains($"data-marke=\"{marke}\"", await _browser.GetStringAsync("/"), StringComparison.Ordinal);
+        async Task<string> Nach(Func<Task> tun) {
+            var warten = _browser.GetStringAsync($"/live?marke={marke}");
+            await Task.Delay(100);
+            Assert.False(warten.IsCompleted);
+            await tun();
+            var neu = await warten.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.NotEqual(marke, neu);
+            return neu;
+        }
+        marke = await Nach(async () => (await platz.Melden(_dienst.Meldung())).EnsureSuccessStatusCode());
+        marke = await Nach(() => { Dienst<Uhren>().Starten(id); return Task.CompletedTask; });
+        await Nach(() => { Dienst<Uhren>().Anhalten(id); return Task.CompletedTask; });
+    }
+}

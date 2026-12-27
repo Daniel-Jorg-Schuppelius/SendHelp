@@ -1,0 +1,19 @@
+#!/bin/sh
+# Verwaltungsbefehle mit denselben Einstellungen wie der Dienst. Aufruf als root:
+#   runuser -u hilfeknopf -- /srv/hilfeknopf/verwalten betreuer-anlegen "Name"
+set -eu
+if [ "$(id -u)" = 0 ]; then
+    # Die Datei gehört dem Dienst. Liefe sie als root, könnte eine Lücke im Dienst den ganzen Server übernehmen.
+    echo "Bitte nicht als root starten, sondern mit: runuser -u hilfeknopf -- $0 ..." >&2
+    exit 1
+fi
+if ! mountpoint -q /srv/hilfeknopf/daten; then
+    echo "Der verschlüsselte Bereich ist nicht geöffnet. Als root: systemctl start hilfeknopf" >&2
+    exit 1
+fi
+umask 077
+set -a
+. /srv/hilfeknopf/einstellungen.env
+set +a
+cd /srv/hilfeknopf/programm
+exec ./hilfeknopf-server "$@"

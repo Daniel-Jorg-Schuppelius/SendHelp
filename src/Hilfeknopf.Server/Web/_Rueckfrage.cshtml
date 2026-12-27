@@ -1,0 +1,11 @@
+@* Als Menü für die erste Rückfrage, danach unter dem Gespräch. *@
+@model Einzelansicht
+<form method="post" asp-page="/Meldung" asp-page-handler="Rueckfrage" asp-route-id="@Model.Einzelheiten.Meldung.Id" id="rueckfrage" class="@(ViewData["Klasse"])">
+    <input type="hidden" name="kennung" value="@Guid.NewGuid()">
+    <div class="textfeld">
+        <label for="rueckfragetext">@(Model.Gespraech.Count == 0 ? "Frage an den Kunden" : "Nachricht an den Kunden")</label>
+        <partial name="_Bausteine" model="Model.Antworten" />
+        <textarea id="rueckfragetext" name="text" rows="2" maxlength="@Grenzen.Nachricht" required>@Model.Rueckfrage</textarea>
+    </div>
+    <div class="knoepfe"><button>Senden</button></div>
+</form>

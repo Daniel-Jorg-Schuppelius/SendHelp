@@ -1,1 +1,219 @@
 # SendHelp
+
+Die Seite des Betreuers zu [GetHelp](https://github.com/Daniel-Jorg-Schuppelius/GetHelp): Dienst für den eigenen Linux-Server, Webübersicht und
+Windows-Programm. Quelltext, Dienst und Datenordner heißen nach dem Arbeitstitel Hilfeknopf.
+
+Kunden melden Störungen vom PC aus, der Betreuer sieht sie sofort. Reagiert am PC niemand,
+ruft der Dienst an. Wie alles zusammenhängt, steht im [Konzept](KONZEPT.md).
+
+| Ordner | Inhalt |
+|---|---|
+| `src/Hilfeknopf.Server` | Dienst: Schnittstelle `/api/v1`, Webübersicht (`Web`), SQLite-Datenbank, Verwaltungsbefehle |
+| `src/Hilfeknopf.Empfaenger` | Empfänger im Infobereich, am PC des Betreuers |
+| `src/Hilfeknopf.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
+| `src/Hilfeknopf.Vertrag` | Datenklassen der Schnittstelle, auch für Client und Empfänger |
+| `betrieb` | systemd-Dienst, Einstellungen und Apache-Zeilen für den Server |
+| `tests` | Dienst, Webübersicht und Empfänger |
+
+## Starten
+
+Gebraucht wird das .NET-10-SDK.
+
+```powershell
+dotnet test
+dotnet run --project src/Hilfeknopf.Server
+```
+
+Der Dienst lauscht auf `http://127.0.0.1:8095` und ist nur vom eigenen Rechner erreichbar. `/health`
+antwortet ohne Anmeldung.
+
+## Verwalten
+
+```powershell
+dotnet run --project src/Hilfeknopf.Server -- kunde-anlegen "Muster GmbH"
+dotnet run --project src/Hilfeknopf.Server -- empfaenger-anlegen "Büro"
+dotnet run --project src/Hilfeknopf.Server -- betreuer-anlegen "Daniel"
+dotnet run --project src/Hilfeknopf.Server -- arbeitsplaetze
+```
+
+Weitere Befehle: `code-anlegen "Muster GmbH" 1h|1d|1w`, `arbeitsplatz-sperren`, `empfaenger-sperren`, `betreuer-zuruecksetzen`.
+Kundencode, Schlüssel und Kennwort werden nur einmal angezeigt; gespeichert ist nur der Hashwert.
+
+Endgültig löschen, etwa am Vertragsende. Ohne `ja` zeigen beide Befehle nur, was wegfällt:
+
+```powershell
+dotnet run --project src/Hilfeknopf.Server -- kunde-loeschen "Muster GmbH" ja    # mit allen Arbeitsplätzen und Meldungen
+dotnet run --project src/Hilfeknopf.Server -- arbeitsplatz-loeschen 12 ja
+```
+
+Die Schlüssel gelten danach sofort nicht mehr, laufende Empfänger nehmen die Meldungen aus der Liste. Wer später
+eine ältere Sicherung zurückspielt, muss das Löschen wiederholen.
+
+## Webübersicht
+
+Sie liegt auf der Startseite des Dienstes. `betreuer-anlegen` zeigt ein Kennwort und ein Geheimnis für eine
+Authenticator-App. Beides ist zum Anmelden nötig. Das Geheimnis liegt lesbar in der Datenbank, weil der Dienst
+die Einmalcodes damit nachrechnet. Eine Sitzung endet nach 12 Stunden, `betreuer-zuruecksetzen` beendet alle
+sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
+
+| Bereich | Inhalt |
+|---|---|
+| Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Uhr, Rückruf und Abschluss, rechts Kunde, Computer und frühere Meldungen |
+| Neue Meldung | Anrufe, Mails und Gespräche selbst notieren, mit oder ohne Computer |
+| Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, einzelne Woche per Klick im Graphen |
+| Termine | Woche mit Terminen und zugesagten Rückrufen, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
+| Kunden | Anlegen, Kontakt, Notiz, Computer mit AnyDesk und Laufwerken, Verlauf, Zeiten ohne Meldung |
+| Einstellungen eines Kunden | Kundencodes für eine Stunde, einen Tag oder eine Woche, PCs und ihre Benutzer sperren oder löschen, Name im Anruf, Anruf nachts, Kunden löschen |
+| Zeiten | Je Monat und Kunde, auch als CSV für Excel |
+| Auswertung | Meldungen je Woche und Kunde, Zeit je Monat, Vergleich mit dem Vormonat |
+| Suchen (Strg+K) | Kunden, Ansprechpartner, Telefonnummern in jeder Schreibweise, Computer und Meldungen |
+| Textbausteine | Antworten an Kunden und Lösungen für die Notiz, in der Meldung mit einem Klick einzufügen; zu erreichen über Verwaltung und Meldung |
+| Verwaltung | Empfänger, Testanruf, Testmail, Stand der Sicherung |
+
+- Löschen und das Einrichten eines Empfängers verlangen einen frischen Einmalcode. Der von der Anmeldung gilt nicht noch einmal.
+- Angaben zu Computern stammen aus der letzten Meldung mit Diagnose und verschwinden mit ihr.
+- Die Reaktionszeit ist der Median und zählt nur Meldungen, die in der Servicezeit eingingen.
+- Der Vormonat zählt im Vergleich nur bis zum selben Tag.
+- Erfasste Zeiten bleiben drei Jahre (`Loeschfristen:Zeit`), auch wenn die Meldung schon gelöscht ist. Mit dem Kunden verschwinden sie.
+- „Rückfrage“ in der Meldung schickt dem Kunden eine Nachricht, er antwortet im Fenster seiner Meldung. Das braucht den Client
+  ab 0.5.0. Ältere zeigen die Frage nicht an, dann steht sie im Leitstand weiter als „noch nicht beim Kunden“.
+- Ab Client 0.6.0 geht bei einer Rückfrage unten rechts ein kleines Fenster mit Frage und Antwortfeld auf, ohne die Tastatur zu
+  übernehmen, und nach einem Neustart noch einmal, solange die Antwort fehlt. „Ganze Meldung öffnen“ zeigt den Verlauf.
+- „Beim Kunden angekommen“ heißt: auf seinem PC gespeichert und angezeigt, nicht gelesen. Der Kunde kann erst nach einer Rückfrage
+  schreiben, und nur, solange die Meldung offen ist. Eine Antwort löst Ton und Hinweis aus, keinen Anruf und keine E-Mail.
+- Termine von heute stehen im Leitstand, eine Viertelstunde vorher mit Ton. Vergangene bleiben eine Woche stehen, bis sie abgehakt sind.
+- Auf Wunsch liest der Kunde den Termin als Hinweis in seiner Meldung. Damit gilt sie als gesehen und ein zugesagter Rückruf
+  als eingelöst. Auch eine Absage steht dann dort. „Worum geht es“ und die Notiz sieht er nie.
+- Termine bleiben ein Jahr (`Loeschfristen:Termin`). In die Datei für Outlook kommen Kunde, Titel und Notiz, nie der Meldungstext.
+- Der Suchbegriff steht verschlüsselt in einem Cookie und nicht in der Adresse, damit er nicht im Protokoll des Webservers landet.
+- Den Stand der Sicherung liest der Dienst am Zeitstempel von `letzte-sicherung` neben der Datenbank ab. Das Skript
+  `betrieb/hilfeknopf-tresor` setzt ihn nach jeder geprüften Sicherung.
+- Neue Meldungen erscheinen ohne Neuladen und mit Ton. Dafür liegt immer eine Anfrage an `/live` bis zu 25 Sekunden beim
+  Dienst. Den Ton erlaubt der Browser erst nach dem ersten Klick auf der Seite.
+- Es läuft höchstens eine Uhr. „Anrufen“ und „AnyDesk“ in der Meldung starten sie, „Erledigt“ trägt ihre Minuten ein, auch
+  vom Empfänger aus. „Nur speichern“ lässt sie weiterlaufen, außer die Minuten wurden von Hand geändert.
+- Selbst notierte Meldungen lösen keinen Anruf aus, der Kunde sieht sie nicht, und sie zählen nicht zur Reaktionszeit.
+- Unter der Notiz stehen auch Notizen erledigter Meldungen mit ähnlichem Problem, von allen Kunden. Verglichen werden
+  die Wörter des Meldungstextes. Sie verschwinden mit der jeweiligen Meldung.
+- Textbausteine gehören zu keinem Kunden und bleiben, wenn einer gelöscht wird. Kundennamen und Kennwörter gehören nicht hinein.
+- Der Browser führt nur `/hilfeknopf.js` von diesem Server aus, fremde Skripte sperrt die Richtlinie (CSP). Außer Live-Ansicht,
+  Ton, Strg+K und dem Einfügen von Textbausteinen geht alles auch ohne Skript. Die Graphen zeichnet der Server als SVG.
+
+## Empfänger einrichten
+
+`SendHelp.exe` starten und die Adresse des Servers sowie den Schlüssel aus `empfaenger-anlegen`
+eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
+
+- „Kann nicht arbeiten“ holt das Fenster nach vorn und klingelt, bis jemand antwortet.
+- „Stört“ zeigt einen Hinweis mit kurzem Ton und erinnert einmal nach einer Stunde.
+- „Frage“ erhöht nur die Zahl am Symbol.
+- Die Antwort auf eine Rückfrage zeigt einen Hinweis mit kurzem Ton. „Gesehen“ hakt sie ab, weitergefragt wird im Browser.
+
+Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.
+
+## Einstellungen des Dienstes
+
+Sie stehen in `src/Hilfeknopf.Server/appsettings.json`: Adresse, Pfad der Datenbank, Grenzwerte und
+Servicezeiten. Ein relativer Pfad zählt ab dem Ordner des Programms. Feiertage kennt der Dienst nicht, dafür gibt es das Feld `Hinweis`.
+
+## Anruf und E-Mail
+
+Reagiert am PC niemand, ruft der Dienst bei „Ich kann nicht arbeiten“ nach 60 Sekunden an, danach noch zweimal im
+Abstand von fünf Minuten, und schreibt dann eine E-Mail. Ist kein Empfänger verbunden, geht es sofort los.
+
+| Taste | Wirkung |
+|---|---|
+| 1 | Gesehen |
+| 2 | Rückruf in zehn Minuten |
+| 3 | Ansage wiederholen |
+
+Ohne Taste gilt der Anruf als unbeantwortet, auch wenn die Mailbox abnimmt. „Stört“ ergibt nach 75 Minuten eine
+E-Mail. Ohne verbundenen Empfänger schreiben „Stört“ und „Frage“ sofort. Außerhalb der Servicezeiten schreibt auch
+Dringendes nur eine E-Mail, außer nach `kunde-nachts <Name> ja`.
+
+Gebraucht werden zwei Pakete aus Debian: `baresip-core` und `libttspico-utils` (aus `non-free`). Die Werte stehen in
+`einstellungen.env`. Ohne sie bleibt der Teil aus.
+
+```bash
+verwalten testanruf                    # ruft sofort an und zeigt das Ergebnis
+verwalten testmail
+verwalten kunde-ansage "Kanzlei X" 4711  # Nummer statt Name in Ansage und E-Mail
+```
+
+Jeden Montag um 9:30 Uhr kommt ein Testanruf. Bleibt er ohne Taste, folgt eine E-Mail. `Anruf__Testtag=` schaltet
+ihn ab.
+
+## Auf dem Server
+
+Vorlagen für einen Debian-Server liegen in `betrieb`. Sie gehen von `/srv/hilfeknopf` und einem Benutzer `hilfeknopf` aus, beides ist anzupassen.
+In dem Ordner liegen `programm`, `daten`, `einstellungen.env` (Vorlage: `einstellungen.env.beispiel`) und `verwalten`. .NET bringt das
+Programm selbst mit; Updates von .NET kommen deshalb nur mit einem neuen Paket auf den Server.
+
+```powershell
+dotnet publish src/Hilfeknopf.Server -c Release -r linux-x64 --self-contained true -o paket
+```
+
+```bash
+systemctl status hilfeknopf
+journalctl -u hilfeknopf
+runuser -u hilfeknopf -- /srv/hilfeknopf/verwalten betreuer-anlegen "Daniel"
+```
+
+Eine neue Version erweitert die Datenbank beim ersten Start. Ältere Programme öffnen sie danach nicht mehr, deshalb gehört vor jedes Update
+eine Sicherung.
+
+### Verschlüsselter Bereich
+
+`daten` und `einstellungen.env` liegen in `tresor.img`, einem mit LUKS verschlüsselten Bereich von zum Beispiel 20 GB. Der Server
+öffnet ihn beim Start selbst (`hilfeknopf-tresor.service`). Der Schlüssel hat zwei Hälften:
+eine in `/etc/hilfeknopf` auf dem Server, die andere auf der Synology. Ist die Synology nicht erreichbar, wartet der
+Dienst auf sie.
+
+```bash
+hilfeknopf-tresor auslagern nas.example.org:/volume1/hilfeknopf   # Hälfte auf die Synology bringen
+hilfeknopf-tresor notschluessel                                   # Ersatz zum Ausdrucken
+```
+
+Geht eine Hälfte verloren und gibt es keinen Notschlüssel auf Papier, sind Daten **und** Sicherungen weg.
+
+### Sicherung
+
+Jede Nacht um 23:30 Uhr (`hilfeknopf-sicherung.timer`) gehen Datenbank und Einstellungen verschlüsselt auf die Synology,
+in `/volume1/hilfeknopf/sicherung`. Jede Sicherung wird zurückgelesen und verglichen, Stände älter als 14 Tage
+verschwinden danach. Scheitert eine, kommt eine E-Mail an `Mail__An`.
+
+```bash
+systemctl start hilfeknopf-sicherung          # jetzt sichern
+hilfeknopf-tresor sicherungen
+hilfeknopf-tresor wiederherstellen <Name>     # nur die Datenbank; die vorherige bleibt 14 Tage daneben liegen
+```
+
+Ist der Server verloren, reicht auf jedem Linux der Notschlüssel (gpg fragt danach, mit den Bindestrichen eingeben):
+
+```bash
+gpg -d hilfeknopf-<Datum>.tar.gpg | tar -x
+```
+
+### Löschfristen
+
+| Was | Wann |
+|---|---|
+| Bildschirmfoto | 7 Tage nach „erledigt“, spätestens 90 Tage nach dem Eingang |
+| Diagnose | 30 Tage nach „erledigt“, spätestens 90 Tage nach dem Eingang |
+| Meldung mit Verlauf | 365 Tage nach dem letzten Statuswechsel, auch wenn sie noch offen ist |
+| Arbeitsplatz (Rechner- und Benutzername) | 365 Tage nach der letzten Verbindung, sobald es keine Meldung mehr von ihm gibt |
+
+Der Dienst löscht stündlich und überschreibt das Gelöschte in der Datei. Die Fristen stehen unter `Loeschfristen` in
+den Einstellungen. Ein so gelöschter Arbeitsplatz meldet sich nicht selbst neu an: deinstallieren und mit neuem
+Kundencode installieren. Kunden verschwinden nur mit `kunde-loeschen`. In den
+Sicherungen bleibt Gelöschtes noch bis zu 14 Tage länger.
+
+## Vor dem Betrieb
+
+- Davor gehört ein Reverse-Proxy mit HTTPS. Er muss `X-Forwarded-For` und `X-Forwarded-Proto` setzen und Anfragen
+  bis 10 MB durchlassen. Steht er auf einem anderen Rechner, gehört seine Adresse in `VertrauteProxys`, sonst
+  zählen alle Besucher als einer.
+
+## Lizenz
+
+[Apache 2.0](LICENSE)
