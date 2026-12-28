@@ -41,7 +41,7 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.13.4` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.14.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |
@@ -154,6 +154,8 @@ eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
   und wer gerade schreibt, wird auch von einer dringenden Meldung nicht weggeholt.
 - „Computer“ zeigt alle technischen Angaben und das Bildschirmfoto. Hat der Kunde keine mitgeschickt, stammen sie aus seiner letzten
   früheren Meldung, erkennbar am Stand.
+- „Mit Windows starten“ steht im Menü des Symbols (Rechtsklick) und gilt für den angemeldeten Benutzer. Es startet die Datei, die zuletzt
+  lief: Nach einer neuen Version genügt es, sie einmal von Hand zu starten.
 - Der Empfänger braucht auf dem Server mindestens Version 0.9.0.
 
 Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.

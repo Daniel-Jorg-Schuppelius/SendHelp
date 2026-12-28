@@ -362,6 +362,13 @@ namespace SendHelp.Oberflaeche {
             base.OnRenderItemText(e);
         }
 
+        // Das Häkchen von Windows ist schwarz auf hellblau und passt nicht zum dunklen Menü.
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) {
+            int size = Dpi.S(16);
+            var r = e.ImageRectangle;
+            ThemedCheckBox.PaintBox(e.Graphics, new Rectangle(r.X + (r.Width - size) / 2, r.Y + (r.Height - size) / 2, size - 1, size - 1), true, e.Item.Enabled, false);
+        }
+
         private sealed class MenuColors : ProfessionalColorTable {
             public override Color ToolStripDropDownBackground { get { return AppTheme.Surface; } }
             public override Color ImageMarginGradientBegin { get { return AppTheme.Surface; } }

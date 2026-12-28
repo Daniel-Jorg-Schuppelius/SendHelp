@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security;
 using SendHelp.Vertrag;
 
 namespace SendHelp.Empfaenger;
@@ -22,12 +23,17 @@ internal sealed partial class Infobereich : ApplicationContext {
     private (int Neue, bool Getrennt) _gezeichnet = (-1, false);
 
     /// <param name="neuEinrichten">Beendet diese Verbindung und fragt nach neuen Zugangsdaten.</param>
-    public Infobereich(Einstellungen einstellungen, Action neuEinrichten) {
+    public Infobereich(Einstellungen einstellungen, Autostart autostart, Action neuEinrichten) {
         _dienst = Betreuerdienst.Zu(einstellungen);
         _fenster = new ListenFenster(einstellungen.Server, _dienst, AntwortenAsync, SchreibenAsync);
         _ = _fenster.Handle; // Richtet den Kontext der Oberfläche ein, ohne das Fenster zu zeigen.
         _menue.Items.Add("Meldungen", null, (_, _) => Oeffnen());
         _menue.Items.Add("Neu einrichten …", null, (_, _) => neuEinrichten());
+        var mitWindows = new ToolStripMenuItem("Mit Windows starten");
+        mitWindows.Click += (_, _) => AutostartUmschalten(autostart);
+        _menue.Items.Add(mitWindows);
+        // Bei jedem Öffnen neu gelesen, denn auch der Task-Manager kann ihn abschalten.
+        _menue.Opening += (_, _) => mitWindows.Checked = autostart.An;
         _menue.Items.Add(new ToolStripSeparator());
         _menue.Items.Add("Beenden", null, (_, _) => ExitThread());
         _symbol = new NotifyIcon { ContextMenuStrip = _menue, Icon = _grundsymbol, Text = "SendHelp", Visible = true };
@@ -58,6 +64,15 @@ internal sealed partial class Infobereich : ApplicationContext {
             _fenster.WindowState = FormWindowState.Normal;
         }
         _fenster.Activate();
+    }
+
+    private void AutostartUmschalten(Autostart autostart) {
+        try {
+            autostart.Setzen(!autostart.An);
+        } catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException) {
+            _hinweisZu = null;
+            _symbol.ShowBalloonTip(10_000, "Autostart nicht geändert", e.Message, ToolTipIcon.Warning);
+        }
     }
 
     private async Task AbfragenAsync() {

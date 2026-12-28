@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace SendHelp.Empfaenger;
 
 internal static class Program {
@@ -19,6 +21,12 @@ internal static class Program {
         var pfad = Path.Combine(testordner ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SendHelp"), "empfaenger.dat");
 
+        var autostart = Autostart.Dieses(probe: testordner is not null);
+        try {
+            autostart.Nachziehen();
+        } catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException) {
+            // Vom Administrator gesperrt: Meldungen empfangen geht trotzdem.
+        }
         var einstellungen = Einstellungen.Laden(pfad);
         var einrichten = einstellungen is null;
         do {
@@ -34,7 +42,7 @@ internal static class Program {
             }
             einrichten = false;
             Infobereich? infobereich = null;
-            infobereich = new Infobereich(einstellungen, () => {
+            infobereich = new Infobereich(einstellungen, autostart, () => {
                 einrichten = true;
                 infobereich!.ExitThread();
             });

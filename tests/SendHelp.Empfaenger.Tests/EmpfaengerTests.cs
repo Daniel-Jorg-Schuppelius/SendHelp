@@ -3,6 +3,7 @@ using System.Media;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32;
 using SendHelp.Empfaenger;
 using SendHelp.Oberflaeche;
 using SendHelp.Server.Tests;
@@ -322,6 +323,37 @@ public sealed class EmpfaengerTests {
             Assert.Null(Einstellungen.Laden(pfad));
         } finally {
             Directory.Delete(ordner, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AutostartFolgtDerDateiUndDemTaskManager() {
+        var wurzel = @"Software\SendHelp.Test." + Guid.NewGuid().ToString("N");
+        const string freigabe = @"\Explorer\StartupApproved\Run";
+        string? Eintrag() => (string?)Registry.GetValue(@"HKEY_CURRENT_USER\" + wurzel + @"\Run", "SendHelp", null);
+        try {
+            var alt = new Autostart(wurzel, @"C:\Alte Version\SendHelp.exe");
+            alt.Nachziehen();
+            Assert.False(alt.An); // Von selbst trägt sich niemand ein.
+            alt.Setzen(true);
+            Assert.True(alt.An);
+            Assert.Equal(@"""C:\Alte Version\SendHelp.exe""", Eintrag());
+
+            var neu = new Autostart(wurzel, @"C:\Neu\SendHelp.exe");
+            neu.Nachziehen();
+            Assert.Equal(@"""C:\Neu\SendHelp.exe""", Eintrag());
+
+            // So schaltet ihn der Task-Manager ab. Eine neue Version darf das nicht aufheben, das Menü schon.
+            Registry.SetValue(@"HKEY_CURRENT_USER\" + wurzel + freigabe, "SendHelp", new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+            alt.Nachziehen();
+            Assert.False(alt.An);
+            alt.Setzen(true);
+            Assert.True(alt.An);
+            alt.Setzen(false);
+            Assert.False(alt.An);
+            Assert.Null(Eintrag());
+        } finally {
+            Registry.CurrentUser.DeleteSubKeyTree(wurzel, throwOnMissingSubKey: false);
         }
     }
 
