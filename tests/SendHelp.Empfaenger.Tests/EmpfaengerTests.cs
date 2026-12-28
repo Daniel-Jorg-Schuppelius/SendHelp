@@ -151,6 +151,44 @@ public sealed class EmpfaengerTests {
         Assert.False(ChatSeite.Moeglich(Neu(Dringlichkeit.Frage)));
     });
 
+    [Fact]
+    public void GespraecheZeigenZuWelcherMeldungSieGehoeren() => Oberflaeche(() => {
+        Gespraechszeile Nachricht(int minute) => new(new Nachricht(1, Jetzt.AddMinutes(minute), false, "?"), null);
+        var alt = Neu(Dringlichkeit.Frage) with { Gespraech = [Nachricht(9)], Text = "Alt" };
+        var neuer = Neu(Dringlichkeit.Frage, minute: 5) with { Gespraech = [], Text = "Neuer", Rechner = "PC-07" };
+        var antwort = Neu(Dringlichkeit.Frage) with { Gespraech = [Nachricht(1)], AntwortUm = Jetzt.AddMinutes(2), Text = "Antwort" };
+        BetreuerMeldung[] offene = [neuer, Neu(Dringlichkeit.Stoert), alt, antwort]; // Die zweite ist selbst notiert.
+        Assert.Equal(["Antwort", "Alt", "Neuer"], ChatSeite.Gespraeche(offene).Select(m => m.Text));
+        Assert.StartsWith("Chat zur Meldung 1234, PC-07, eingegangen ", ChatSeite.Kopfzeile(neuer), StringComparison.Ordinal);
+        Assert.StartsWith("Chat zur Meldung 1234, eingegangen ", ChatSeite.Kopfzeile(alt), StringComparison.Ordinal);
+        Assert.Equal("Ja\nZur Meldung: Drucker druckt nicht", SendHelp.Empfaenger.Infobereich.Antworthinweis("Drucker\r\ndruckt nicht", "Ja"));
+
+        using var chat = new ChatSeite((_, _) => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null));
+        chat.Aktualisieren(offene);
+        Assert.Null(chat.MeldungId); // Von selbst öffnet sich nichts.
+        var liste = chat.Controls.OfType<CardPanel>().SelectMany(c => c.Controls.OfType<Gespraechsliste>()).Single();
+        _ = liste.Handle;
+        liste.SelectedIndex = 2;
+        Assert.Equal(neuer.Id, chat.MeldungId);
+        // Rutscht das Gespräch nach oben, bleibt es gewählt, und der neue Stand wechselt nichts.
+        chat.Aktualisieren([neuer with { AntwortUm = Jetzt.AddMinutes(20), Gespraech = [Nachricht(20)] }, alt, antwort]);
+        Assert.Equal((neuer.Id, 0), (chat.MeldungId!.Value, liste.SelectedIndex));
+        chat.Aktualisieren([alt, antwort]);
+        Assert.Equal((neuer.Id, -1), (chat.MeldungId!.Value, liste.SelectedIndex));
+        chat.Oeffnen(alt);
+        Assert.Equal(1, liste.SelectedIndex);
+
+        // Jede Zeile zeigt ihren Text, nicht nur die oberste.
+        using var bild = new Bitmap(liste.Width, liste.Height);
+        liste.DrawToBitmap(bild, new Rectangle(Point.Empty, bild.Size));
+        for (var i = 0; i < liste.Items.Count; i++) {
+            var zeile = Rectangle.Inflate(liste.GetItemRectangle(i), -2, -2);
+            var grund = bild.GetPixel(zeile.Left, zeile.Top);
+            var bunt = Enumerable.Range(zeile.Top, zeile.Height).Sum(y => Enumerable.Range(zeile.Left, zeile.Width).Count(x => bild.GetPixel(x, y) != grund));
+            Assert.True(bunt > 100, $"Zeile {i} ist leer.");
+        }
+    });
+
     private static void Oberflaeche(Action test) {
         Exception? fehler = null;
         var faden = new Thread(() => {

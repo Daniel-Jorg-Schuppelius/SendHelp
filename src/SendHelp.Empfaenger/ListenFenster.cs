@@ -47,7 +47,13 @@ internal sealed class ListenFenster : FuturisticForm {
         Controls.Add(_seite);
         _aktuell = _seite;
         _chat = new ChatSeite(schreiben, m => _antworten(m, new StatusAenderung(MeldungsStatus.Gesehen, null, null)));
-        _chat.Zurueck += () => SeiteZeigen(_seite);
+        _chat.MeldungGewuenscht += m => {
+            if (_meldungen.FirstOrDefault(x => x.Id == m.Id) is { } gemeint) {
+                Waehlen(gemeint);
+                Zeigen(_meldungen); // Markiert sie auch in der Liste.
+            }
+            SeiteZeigen(_seite);
+        };
         Controls.Add(_chat);
         _computer = new ComputerSeite(dienst);
         _computer.Zurueck += () => SeiteZeigen(_seite);
@@ -186,9 +192,8 @@ internal sealed class ListenFenster : FuturisticForm {
 
     // Bevorzugt, wo eine Antwort wartet, dann das offene Gespräch, dann die gewählte Meldung.
     private void ChatAusNavigation() {
-        if (_aktuell != _chat && !_chat.Angefangen && _meldungen.Where(ChatSeite.Moeglich)
-                .Where(m => m.AntwortUm is not null || m.Id == _chat.MeldungId || m.Id == _gewaehlt?.Id)
-                .OrderBy(m => m.AntwortUm is null).ThenBy(m => m.Id != _chat.MeldungId).FirstOrDefault() is { } ziel) {
+        if (_aktuell != _chat && !_chat.Angefangen && ChatSeite.Gespraeche(_meldungen)
+                .OrderBy(m => m.AntwortUm is null).ThenBy(m => m.Id != _chat.MeldungId).ThenBy(m => m.Id != _gewaehlt?.Id).FirstOrDefault() is { } ziel) {
             _chat.Oeffnen(ziel);
         }
         SeiteZeigen(_chat);

@@ -132,7 +132,7 @@ eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
 - „Kann nicht arbeiten“ holt das Fenster nach vorn und klingelt, bis jemand antwortet.
 - „Stört“ zeigt einen Hinweis mit kurzem Ton und erinnert einmal nach einer Stunde.
 - „Frage“ erhöht nur die Zahl am Symbol.
-- „Chat“ zeigt das Gespräch zur Meldung mit Zustellstand, Enter sendet. Die Antwort des Kunden zeigt einen Hinweis mit kurzem Ton, ein Klick
+- „Chat“ zeigt links alle Gespräche mit Computer und Abgleichnummer, neue Antworten zuerst, und rechts das gewählte mit Zustellstand. Enter sendet. Die Antwort des Kunden zeigt einen Hinweis mit kurzem Ton, ein Klick
   darauf öffnet den Chat. Weiterschreiben oder „Antwort gelesen“ hakt sie ab. Angefangenes bleibt je Meldung stehen, bis das Programm endet.
 - „Computer“ zeigt alle technischen Angaben und das Bildschirmfoto. Hat der Kunde keine mitgeschickt, stammen sie aus seiner letzten
   früheren Meldung, erkennbar am Stand.

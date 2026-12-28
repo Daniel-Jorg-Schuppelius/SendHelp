@@ -118,14 +118,17 @@ internal sealed partial class Infobereich : ApplicationContext {
             _ton.Hinweis();
             _hinweisZu = erste.Id;
             var (titel, text) = alarme.Hinweise.Count == 1
-                ? erste.Antwort is { } antwort ? ($"Antwort von {erste.Kunde}", Kurz(antwort)) : ($"{erste.Kunde}: {ListenFenster.Dringlichkeitstext(erste.Dringlichkeit)}", Kurz(erste.Text))
+                ? erste.Antwort is { } antwort ? ($"Antwort von {erste.Kunde}", Antworthinweis(erste.Text, antwort)) : ($"{erste.Kunde}: {ListenFenster.Dringlichkeitstext(erste.Dringlichkeit)}", Kurz(erste.Text))
                 : ("SendHelp", $"{alarme.Hinweise.Count} Meldungen warten auf eine Antwort.");
             _symbol.ShowBalloonTip(10_000, titel, text, ToolTipIcon.Info);
         }
         SymbolZeichnen();
     }
 
-    private static string Kurz(string text) => text.Length > 200 ? text[..200] + " …" : text;
+    /// <summary>Mit der Meldung dahinter, denn ein Kunde kann mehrere offen haben.</summary>
+    internal static string Antworthinweis(string meldung, string antwort) => $"{Kurz(antwort, 150)}\nZur Meldung: {Kurz(meldung.ReplaceLineEndings(" "), 60)}";
+
+    private static string Kurz(string text, int laenge = 200) => text.Length > laenge ? text[..laenge] + " …" : text;
 
     private Task<string?> AntwortenAsync(BetreuerMeldung meldung, StatusAenderung aenderung) =>
         SendenAsync(meldung, () => _dienst.SetzenAsync(meldung.Id, aenderung));
