@@ -6,8 +6,9 @@ namespace Hilfeknopf.Server;
 
 /// <param name="MeldungId">Null ohne Meldung oder wenn deren Frist abgelaufen ist.</param>
 /// <param name="Tag">Kalendertag beim Betreuer.</param>
+/// <param name="AbgerechnetUm">Wann der Eintrag als abgerechnet markiert wurde. Danach lässt er sich nicht mehr ändern.</param>
 /// <param name="Wofuer">Schreibt der Betreuer. Der Meldungstext kommt nie von selbst hierher.</param>
-public sealed record Zeiteintrag(long Id, long KundeId, string Kunde, Guid? MeldungId, DateOnly Tag, int Minuten, string? Wofuer);
+public sealed record Zeiteintrag(long Id, long KundeId, string Kunde, Guid? MeldungId, DateOnly Tag, int Minuten, string? Wofuer, DateTime? AbgerechnetUm);
 
 /// <summary>Erfasste Arbeitszeit je Kunde, als Grundlage für die Rechnung.</summary>
 public sealed class Zeiten(Datenbank datenbank) {
@@ -24,9 +25,42 @@ public sealed class Zeiten(Datenbank datenbank) {
             ("$wofuer", string.IsNullOrWhiteSpace(wofuer) ? null : wofuer.Trim()));
     }
 
+    public Zeiteintrag? Eintrag(long id) {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen(Spalten + "WHERE z.id = $id", Lesen, ("$id", id)).FirstOrDefault();
+    }
+
+    /// <returns>Falsch, wenn es den Eintrag nicht gibt oder er schon abgerechnet ist.</returns>
+    public bool Aendern(long id, DateOnly tag, int minuten, string? wofuer) {
+        using var db = datenbank.Oeffnen();
+        return db.Ausfuehren("UPDATE zeiten SET tag = $tag, minuten = $minuten, wofuer = $wofuer WHERE id = $id AND abgerechnet_um IS NULL",
+            ("$id", id), ("$tag", Tagestext(tag)), ("$minuten", minuten), ("$wofuer", string.IsNullOrWhiteSpace(wofuer) ? null : wofuer.Trim())) == 1;
+    }
+
+    /// <returns>Falsch, wenn es den Eintrag nicht gibt oder er schon abgerechnet ist.</returns>
     public bool Loeschen(long id) {
         using var db = datenbank.Oeffnen();
-        return db.Ausfuehren("DELETE FROM zeiten WHERE id = $id", ("$id", id)) == 1;
+        return db.Ausfuehren("DELETE FROM zeiten WHERE id = $id AND abgerechnet_um IS NULL", ("$id", id)) == 1;
+    }
+
+    /// <param name="um">Null nimmt die Markierung zurück. Schon Abgerechnetes behält seinen Zeitpunkt.</param>
+    public void Abrechnen(IEnumerable<long> ids, DateTime? um) {
+        using var db = datenbank.Oeffnen();
+        using var tx = db.BeginTransaction();
+        foreach (var id in ids) {
+            db.Ausfuehren("UPDATE zeiten SET abgerechnet_um = CASE WHEN $um IS NULL THEN NULL ELSE COALESCE(abgerechnet_um, $um) END WHERE id = $id",
+                ("$id", id), ("$um", um?.Millisekunden()));
+        }
+        tx.Commit();
+    }
+
+    /// <summary>Alles noch nicht Abgerechnete, egal aus welchem Monat.</summary>
+    public List<Zeiteintrag> NichtAbgerechnet(long? kunde = null) {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen(Spalten + """
+            WHERE z.abgerechnet_um IS NULL AND ($kunde IS NULL OR z.kunde_id = $kunde)
+            ORDER BY k.name COLLATE NOCASE, z.tag, z.id
+            """, Lesen, ("$kunde", kunde));
     }
 
     public List<Zeiteintrag> ZurMeldung(Guid id) {
@@ -68,5 +102,5 @@ public sealed class Zeiten(Datenbank datenbank) {
 
     private static Zeiteintrag Lesen(SqliteDataReader z) => new(
         z.GetInt64(0), z.GetInt64(1), z.Text("kunde"), z.TextOderNull("meldung_id") is { } id ? Guid.Parse(id) : null,
-        TagLesen(z.Text("tag"))!.Value, z.GetInt32(4), z.TextOderNull("wofuer"));
+        TagLesen(z.Text("tag"))!.Value, z.GetInt32(4), z.TextOderNull("wofuer"), z.ZeitOderNull("abgerechnet_um"));
 }

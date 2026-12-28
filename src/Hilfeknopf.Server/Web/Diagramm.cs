@@ -42,11 +42,12 @@ public static class Diagramm {
     }
 
     /// <summary>Ein einzelner waagerechter Balken. Name und Zahl stehen daneben in der Tabelle, deshalb ist er für Vorleser unsichtbar.</summary>
-    public static IHtmlContent Balken(int wert, int hoechster, int dringend = 0) => new HtmlString(string.Create(CultureInfo.InvariantCulture,
-        $"<svg class=\"balken\" viewBox=\"0 0 100 12\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"wert\" width=\"{100.0 * wert / Math.Max(1, hoechster):0.#}\" height=\"12\"/><rect class=\"dringend\" width=\"{100.0 * dringend / Math.Max(1, hoechster):0.#}\" height=\"12\"/></svg>"));
+    /// <param name="spur">Zeigt auch, wie lang der Balken höchstens wäre.</param>
+    public static IHtmlContent Balken(int wert, int hoechster, int dringend = 0, bool spur = false) => new HtmlString(string.Create(CultureInfo.InvariantCulture,
+        $"<svg class=\"balken\" viewBox=\"0 0 100 12\" preserveAspectRatio=\"none\" aria-hidden=\"true\">{(spur ? "<rect class=\"spur\" width=\"100\" height=\"12\"/>" : "")}<rect class=\"wert\" width=\"{100.0 * wert / Math.Max(1, hoechster):0.#}\" height=\"12\"/><rect class=\"dringend\" width=\"{100.0 * dringend / Math.Max(1, hoechster):0.#}\" height=\"12\"/></svg>"));
 
     /// <summary>Wie voll ein Laufwerk ist. Der Wert steht daneben als Text.</summary>
-    public static IHtmlContent Belegt(Laufwerk l) => Balken(100 - l.Frei, 100, l.Knapp ? 100 - l.Frei : 0);
+    public static IHtmlContent Belegt(Laufwerk l) => Balken(100 - l.Frei, 100, l.Knapp ? 100 - l.Frei : 0, spur: true);
 
     private static StringBuilder Kopf(string titel, IReadOnlyList<Punkt> punkte, Func<int, string> anzeige, int breite, int hoehe, string klasse) =>
         new StringBuilder().Append(CultureInfo.InvariantCulture, $"<svg class=\"{klasse}\" viewBox=\"0 0 {breite} {hoehe}\" role=\"{(punkte.Any(p => p.Ziel is not null) ? "group" : "img")}\" aria-label=\"")

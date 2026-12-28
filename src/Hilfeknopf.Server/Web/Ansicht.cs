@@ -76,9 +76,10 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
     public static string Monat(DateOnly tag) => $"{Monatsnamen[tag.Month - 1]} {tag.Year}";
 
     /// <returns>Was an einer Zeiteingabe nicht stimmt, oder null.</returns>
-    public string? ZeitPruefen(string? tag, int? minuten, string? wofuer) =>
+    /// <param name="bisher">Beim Ändern der alte Tag: Er darf bleiben, auch wenn er schon länger her ist.</param>
+    public string? ZeitPruefen(string? tag, int? minuten, string? wofuer, DateOnly? bisher = null) =>
         minuten is not (>= 1 and <= Zeiten.MinutenHoechstens) ? "Bitte 1 bis 1440 Minuten angeben."
-        : Zeiten.TagLesen(tag) is not { } t || t > Heute || t < Heute.AddYears(-1) ? "Der Tag muss im letzten Jahr liegen."
+        : Zeiten.TagLesen(tag) is not { } t || t != bisher && (t > Heute || t < Heute.AddYears(-1)) ? "Der Tag muss im letzten Jahr liegen."
         : wofuer?.Length > Zeiten.WofuerZeichen ? "Der Text zur Zeit ist zu lang."
         : null;
 
@@ -185,6 +186,8 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
         return ziffern.Length < 3 ? null : $"tel:{(nummer!.TrimStart().StartsWith('+') ? "+" : "")}{ziffern}";
     }
 
+    public static string? Maillink(string? adresse) => Mailadresse.Gueltig(adresse) ? $"mailto:{Uri.EscapeDataString(adresse!).Replace("%40", "@", StringComparison.Ordinal)}" : null;
+
     private DateTime Ortszeit(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, _zone);
 
     /// <summary>
@@ -233,7 +236,9 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
         app.MapGet("/hilfeknopf.js", () => Results.Stream(
             typeof(Ansicht).Assembly.GetManifestResourceStream("hilfeknopf.js")!, "text/javascript; charset=utf-8"));
         app.MapGet("/live", async (string? marke, Live live, HttpContext http) => Results.Text(await live.Warten(marke, http.RequestAborted))).RequireAuthorization();
-        app.MapGet("/zeiten.csv", (string? monat, long? kunde, Zeiten zeiten) => Zeiten.TagLesen(monat + "-01") is { } tag
+        app.MapGet("/zeiten.csv", (string? monat, long? kunde, bool? offen, Zeiten zeiten) => offen is true
+            ? Results.File(Zeiten.AlsCsv(zeiten.NichtAbgerechnet(kunde)), "text/csv; charset=utf-8", "zeiten-offen.csv")
+            : Zeiten.TagLesen(monat + "-01") is { } tag
             ? Results.File(Zeiten.AlsCsv(zeiten.Monat(tag, kunde)), "text/csv; charset=utf-8", $"zeiten-{monat}.csv")
             : Results.NotFound()).RequireAuthorization();
         app.MapGet("/termin/{id:long}.ics", (long id, Termine termine) => termine.Lesen(id) is { } t

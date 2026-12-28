@@ -4,7 +4,7 @@
     ViewData["Title"] = Model.Titel;
     ViewData["Bereich"] = Model.Zurueck == "/verwaltung" ? "verwaltung" : "kunden";
 }
-<h1>@Model.Titel</h1>
+<div class="kopf"><h1>@Model.Titel</h1></div>
 <div class="karte formular schmal">
     <p><b>@Model.Name</b> wird endgültig gelöscht:</p>
     <ul>

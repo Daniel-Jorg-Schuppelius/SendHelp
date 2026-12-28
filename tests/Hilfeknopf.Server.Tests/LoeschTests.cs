@@ -310,7 +310,7 @@ public sealed class LoeschTests : IDisposable {
         ALTER TABLE kunden DROP COLUMN telefon; ALTER TABLE kunden DROP COLUMN ansprechpartner;
         """;
 
-    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen und vor der E-Mail-Adresse aus.
+    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen, vor der E-Mail-Adresse, vor den PC-Schlüsseln und vor den Stammdaten aus.
     [InlineData(OhneAkte + "DROP TABLE entfernt; PRAGMA user_version = 3")]
     [InlineData(OhneAkte + "PRAGMA user_version = 4")]
     [InlineData(OhneUhr + "PRAGMA user_version = 5")]
@@ -319,22 +319,30 @@ public sealed class LoeschTests : IDisposable {
     [InlineData("PRAGMA user_version = 8")]
     [InlineData("PRAGMA user_version = 9")]
     [InlineData("PRAGMA user_version = 10")]
+    [InlineData("PRAGMA user_version = 11")]
     public async Task BestehendeDatenbankWirdErweitertUndBehaeltIhreMeldungen(string zurueck) {
         var code = _dienst.Zugaenge.KundeAnlegen("Muster");
         var id = await Melden(await _dienst.Arbeitsplatz(code));
         var datenbank = _dienst.Services.GetRequiredService<Datenbank>();
         using (var db = datenbank.Oeffnen()) {
+            var stand = int.Parse(zurueck[(zurueck.LastIndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
             db.Ausfuehren("""
-                UPDATE kunden SET code_hash = (SELECT hash FROM codes), code_gueltig_bis = (SELECT gueltig_bis FROM codes);
-                DROP INDEX arbeitsplaetze_geraet;
-                ALTER TABLE arbeitsplaetze DROP COLUMN geraet_id;
-                DROP TABLE geraete;
-                DROP TABLE codes;
+                DROP TABLE ansprechpartner; ALTER TABLE kunden DROP COLUMN mail; ALTER TABLE kunden DROP COLUMN anschrift;
+                ALTER TABLE zeiten DROP COLUMN abgerechnet_um;
                 """);
-            if (!zurueck.EndsWith("= 10", StringComparison.Ordinal)) {
+            if (stand < 11) {
+                db.Ausfuehren("""
+                    UPDATE kunden SET code_hash = (SELECT hash FROM codes), code_gueltig_bis = (SELECT gueltig_bis FROM codes);
+                    DROP INDEX arbeitsplaetze_geraet;
+                    ALTER TABLE arbeitsplaetze DROP COLUMN geraet_id;
+                    DROP TABLE geraete;
+                    DROP TABLE codes;
+                    """);
+            }
+            if (stand < 10) {
                 db.Ausfuehren("ALTER TABLE meldungen DROP COLUMN mail");
             }
-            if (!zurueck.EndsWith("= 9", StringComparison.Ordinal) && !zurueck.EndsWith("= 10", StringComparison.Ordinal)) {
+            if (stand < 9) {
                 db.Ausfuehren("DROP TABLE nachrichten");
             }
             db.Ausfuehren(zurueck);
@@ -349,8 +357,10 @@ public sealed class LoeschTests : IDisposable {
         Meldungen.Nachfragen(id, Guid.NewGuid(), "Welcher?");
         Assert.Single(Meldungen.Gespraech(id));
         Assert.NotNull(Meldungen.SelbstAnlegen(1, null, Herkunft.Mail, Dringlichkeit.Frage, "Text", null));
-        Assert.True(_dienst.Services.GetRequiredService<Kunden>().KontaktSpeichern(1, "Frau Beispiel", null, " "));
-        Assert.NotNull(_dienst.Zugaenge.KundeLoeschen("Muster"));
+        Assert.Null(_dienst.Services.GetRequiredService<Kunden>().StammdatenSpeichern(1, new Stammdaten("Neuer Name", "Frau Beispiel", null, "a@example.org", "Straße 1", " ")));
+        Assert.Null(_dienst.Services.GetRequiredService<Kunden>().PersonSpeichern(1, null, "Herr Beispiel", null, null, null));
+        Assert.Empty(_dienst.Services.GetRequiredService<Zeiten>().NichtAbgerechnet());
+        Assert.NotNull(_dienst.Zugaenge.KundeLoeschen("Neuer Name"));
         Assert.Null(Meldungen.Einzelheiten(id));
     }
 

@@ -204,6 +204,21 @@ public sealed class Datenbank {
         ALTER TABLE arbeitsplaetze ADD COLUMN geraet_id INTEGER REFERENCES geraete(id) ON DELETE SET NULL;
         CREATE INDEX arbeitsplaetze_geraet ON arbeitsplaetze(geraet_id);
         """,
+        // Anschrift, E-Mail und weitere Ansprechpartner. Abgerechnete Zeiten sind gegen Ändern geschützt.
+        """
+        ALTER TABLE kunden ADD COLUMN mail TEXT;
+        ALTER TABLE kunden ADD COLUMN anschrift TEXT;
+        CREATE TABLE ansprechpartner (
+            id INTEGER PRIMARY KEY,
+            kunde_id INTEGER NOT NULL REFERENCES kunden(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            aufgabe TEXT,
+            telefon TEXT,
+            mail TEXT
+        );
+        CREATE INDEX ansprechpartner_kunde ON ansprechpartner(kunde_id);
+        ALTER TABLE zeiten ADD COLUMN abgerechnet_um INTEGER;
+        """,
     ];
 
     private readonly string _verbindung;

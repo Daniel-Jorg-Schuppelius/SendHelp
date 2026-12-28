@@ -8,23 +8,38 @@ namespace Hilfeknopf.Server;
 /// <param name="ZuletztUm">Letzte Verbindung irgendeines Computers.</param>
 public sealed record Kunde(
     long Id, string Name, string? Ansage, bool Nachts, string? Ansprechpartner, string? Telefon, string? Notiz,
-    int Computer, int Offene, DateTime? ZuletztUm);
+    int Computer, int Offene, DateTime? ZuletztUm, string? Mail, string? Anschrift);
+
+/// <summary>Was der Betreuer über einen Kunden einträgt.</summary>
+public sealed record Stammdaten(string? Name, string? Ansprechpartner, string? Telefon, string? Mail, string? Anschrift, string? Notiz);
+
+/// <summary>Weitere Ansprechpartner neben dem in den Stammdaten.</summary>
+public sealed record Kontaktperson(long Id, string Name, string? Aufgabe, string? Telefon, string? Mail);
 
 /// <param name="Frei">Prozent.</param>
 public sealed record Laufwerk(string Name, int Frei) {
     public bool Knapp => Frei < 10;
 }
 
+/// <param name="ZuletztUm">Letztes Lebenszeichen, vom Benutzer oder vom PC selbst.</param>
+/// <param name="GeraetId">Der PC, an dem der Benutzer angemeldet ist. Null bei Zugängen aus der Zeit vor den PC-Schlüsseln.</param>
 /// <param name="Stand">Von wann die Angaben stammen. Null, wenn es keine Meldung mit Diagnose mehr gibt.</param>
 /// <param name="Auffaellig">Was einen Blick wert ist, etwa eine fast volle Platte.</param>
 public sealed record Computer(
     long Id, string Rechner, string Benutzer, DateTime AngelegtUm, DateTime ZuletztUm, bool Gesperrt,
-    DateTime? Stand, string? Windows, IReadOnlyList<string> Auffaellig, IReadOnlyList<Laufwerk> Laufwerke, IReadOnlyList<AnyDeskZiel> AnyDesk);
+    DateTime? Stand, string? Windows, IReadOnlyList<string> Auffaellig, IReadOnlyList<Laufwerk> Laufwerke, IReadOnlyList<AnyDeskZiel> AnyDesk, long? GeraetId);
+
+/// <summary>Ein PC in der Übersicht über alle Kunden, mit allen seinen Benutzern in einer Zeile.</summary>
+/// <param name="Daten">Der Benutzer mit den neuesten Angaben.</param>
+public sealed record Computerzeile(long KundeId, string Kunde, string Rechner, string Benutzer, DateTime ZuletztUm, bool Gesperrt, Computer Daten);
 
 public static class KundenGrenzen {
     public const int Ansprechpartner = 200;
     public const int Telefon = 50;
     public const int Notiz = 4000;
+    public const int Anschrift = 500;
+    public const int Aufgabe = 100;
+    public const int Personen = 30;
 }
 
 /// <summary>Die Kundenakte. Alles darin schreibt der Betreuer, nur die Angaben zu den Computern kommen aus Meldungen.</summary>
@@ -34,7 +49,8 @@ public sealed partial class Kunden(Datenbank datenbank) {
                (SELECT COUNT(*) FROM arbeitsplaetze a WHERE a.kunde_id = k.id AND a.intern = 0) AS computer,
                (SELECT COUNT(*) FROM meldungen m JOIN arbeitsplaetze a ON a.id = m.arbeitsplatz_id
                 WHERE a.kunde_id = k.id AND m.status <> 'Erledigt') AS offene,
-               (SELECT MAX(zuletzt_um) FROM arbeitsplaetze a WHERE a.kunde_id = k.id AND a.intern = 0) AS zuletzt_um
+               (SELECT MAX(zuletzt_um) FROM arbeitsplaetze a WHERE a.kunde_id = k.id AND a.intern = 0) AS zuletzt_um,
+               k.mail, k.anschrift
         FROM kunden k
         """;
 
@@ -51,32 +67,95 @@ public sealed partial class Kunden(Datenbank datenbank) {
         return db.Zeilen(Spalten + " WHERE k.id = $id", KundeLesen, ("$id", id)).FirstOrDefault();
     }
 
-    public bool KontaktSpeichern(long id, string? ansprechpartner, string? telefon, string? notiz) {
+    /// <returns>Was nicht stimmt, oder null, wenn gespeichert ist.</returns>
+    public string? StammdatenSpeichern(long id, Stammdaten s) {
+        if (Leer(s.Name) is not { Length: <= Grenzen.Name } name) {
+            return "Bitte einen Namen angeben.";
+        }
+        if (s.Ansprechpartner?.Length > KundenGrenzen.Ansprechpartner || s.Telefon?.Length > KundenGrenzen.Telefon || s.Mail?.Length > Grenzen.Mail
+            || s.Anschrift?.Length > KundenGrenzen.Anschrift || s.Notiz?.Length > KundenGrenzen.Notiz) {
+            return "Ein Eintrag ist zu lang.";
+        }
+        if (Leer(s.Mail) is { } adresse && !Mailadresse.Gueltig(adresse)) {
+            return "Die E-Mail-Adresse stimmt nicht.";
+        }
         using var db = datenbank.Oeffnen();
-        return db.Ausfuehren("UPDATE kunden SET ansprechpartner = $wer, telefon = $telefon, notiz = $notiz WHERE id = $id",
-            ("$id", id), ("$wer", Leer(ansprechpartner)), ("$telefon", Leer(telefon)), ("$notiz", Leer(notiz))) == 1;
+        using var tx = db.BeginTransaction();
+        if (db.Wert<long>("SELECT COUNT(*) FROM kunden WHERE name = $name AND id <> $id", ("$name", name), ("$id", id)) > 0) {
+            return $"Den Kunden „{name}“ gibt es schon.";
+        }
+        db.Ausfuehren("""
+            UPDATE kunden SET name = $name, ansprechpartner = $wer, telefon = $telefon, mail = $mail, anschrift = $anschrift, notiz = $notiz WHERE id = $id
+            """, ("$id", id), ("$name", name), ("$wer", Leer(s.Ansprechpartner)), ("$telefon", Leer(s.Telefon)), ("$mail", Leer(s.Mail)),
+            ("$anschrift", Leer(s.Anschrift)), ("$notiz", Leer(s.Notiz)));
+        tx.Commit();
+        return null;
     }
+
+    public List<Kontaktperson> Personen(long kunde) {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen("SELECT id, name, aufgabe, telefon, mail FROM ansprechpartner WHERE kunde_id = $kunde ORDER BY name COLLATE NOCASE, id",
+            z => new Kontaktperson(z.GetInt64(0), z.GetString(1), z.TextOderNull("aufgabe"), z.TextOderNull("telefon"), z.TextOderNull("mail")), ("$kunde", kunde));
+    }
+
+    /// <param name="id">Null legt jemanden neu an.</param>
+    /// <returns>Was nicht stimmt, oder null, wenn gespeichert ist.</returns>
+    public string? PersonSpeichern(long kunde, long? id, string? name, string? aufgabe, string? telefon, string? mail) {
+        if (Leer(name) is not { Length: <= KundenGrenzen.Ansprechpartner } wer) {
+            return "Bitte einen Namen angeben.";
+        }
+        if (aufgabe?.Length > KundenGrenzen.Aufgabe || telefon?.Length > KundenGrenzen.Telefon || mail?.Length > Grenzen.Mail) {
+            return "Ein Eintrag ist zu lang.";
+        }
+        if (Leer(mail) is { } adresse && !Mailadresse.Gueltig(adresse)) {
+            return "Die E-Mail-Adresse stimmt nicht.";
+        }
+        using var db = datenbank.Oeffnen();
+        (string, object?)[] werte = [("$kunde", kunde), ("$name", wer), ("$aufgabe", Leer(aufgabe)), ("$telefon", Leer(telefon)), ("$mail", Leer(mail))];
+        if (id is { } da) {
+            return db.Ausfuehren("UPDATE ansprechpartner SET name = $name, aufgabe = $aufgabe, telefon = $telefon, mail = $mail WHERE id = $id AND kunde_id = $kunde",
+                [.. werte, ("$id", da)]) == 1 ? null : "Diesen Ansprechpartner gibt es nicht mehr.";
+        }
+        return db.Ausfuehren($"""
+            INSERT INTO ansprechpartner (kunde_id, name, aufgabe, telefon, mail) SELECT $kunde, $name, $aufgabe, $telefon, $mail
+            WHERE (SELECT COUNT(*) FROM ansprechpartner WHERE kunde_id = $kunde) < {KundenGrenzen.Personen}
+            """, werte) == 1 ? null : $"Mehr als {KundenGrenzen.Personen} Ansprechpartner je Kunde gehen nicht.";
+    }
+
+    public bool PersonLoeschen(long kunde, long id) {
+        using var db = datenbank.Oeffnen();
+        return db.Ausfuehren("DELETE FROM ansprechpartner WHERE id = $id AND kunde_id = $kunde", ("$id", id), ("$kunde", kunde)) == 1;
+    }
+
+    /// <summary>Alle PCs aller Kunden, jeder nur einmal.</summary>
+    public List<Computerzeile> Computeruebersicht() => [.. Liste().Where(k => k.Computer > 0).SelectMany(k => Computer(k.Id)
+        .GroupBy(c => c.Rechner, StringComparer.OrdinalIgnoreCase).Select(pc => new Computerzeile(k.Id, k.Name, pc.First().Rechner,
+            string.Join(", ", pc.Select(c => c.Benutzer)), pc.Max(c => c.ZuletztUm), pc.All(c => c.Gesperrt), pc.OrderByDescending(c => c.Stand ?? DateTime.MinValue).First())))];
 
     public List<Computer> Computer(long kunde) {
         using var db = datenbank.Oeffnen();
         return db.Zeilen("""
-            SELECT a.id, a.rechner, a.benutzer, a.angelegt_um, a.zuletzt_um, a.gesperrt, m.eingegangen_um AS stand, m.diagnose
-            FROM arbeitsplaetze a LEFT JOIN meldungen m ON m.id =
+            SELECT a.id, a.rechner, a.benutzer, a.angelegt_um, MAX(a.zuletzt_um, COALESCE(g.zuletzt_um, 0)) AS zuletzt_um, a.gesperrt,
+                   m.eingegangen_um AS stand, m.diagnose, a.geraet_id
+            FROM arbeitsplaetze a LEFT JOIN geraete g ON g.id = a.geraet_id LEFT JOIN meldungen m ON m.id =
                 (SELECT id FROM meldungen WHERE arbeitsplatz_id = a.id AND diagnose IS NOT NULL ORDER BY eingegangen_um DESC LIMIT 1)
             WHERE a.kunde_id = $kunde AND a.intern = 0 ORDER BY a.rechner COLLATE NOCASE, a.benutzer COLLATE NOCASE
             """, z => {
                 var diagnose = Fernwartung.DiagnoseLesen(z.TextOderNull("diagnose"));
                 return new Computer(z.GetInt64(0), z.Text("rechner"), z.Text("benutzer"), z.Zeit("angelegt_um"), z.Zeit("zuletzt_um"),
                     z.GetInt64(5) != 0, z.ZeitOderNull("stand"), Werte(diagnose, DiagnoseSchluessel.Windows).FirstOrDefault(w => w.Name == "Ausgabe")?.Wert,
-                    Auffaelliges(diagnose), Laufwerke(diagnose), Fernwartung.Ziele(diagnose));
+                    Auffaelliges(diagnose), Laufwerke(diagnose), Fernwartung.Ziele(diagnose), z.IsDBNull(8) ? null : z.GetInt64(8));
             }, ("$kunde", kunde));
     }
 
-    /// <summary>Für die Suche: Name, Ansprechpartner, Notiz und Telefonnummer, diese in jeder Schreibweise.</summary>
+    /// <summary>Für die Suche: alle Stammdaten und Ansprechpartner, Telefonnummern in jeder Schreibweise.</summary>
     public List<Kunde> Suchen(string suche, int hoechstens) {
         var nummer = Nummer(suche);
-        return [.. Liste().Where(k => Passt($"{k.Name}\n{k.Ansprechpartner}\n{k.Notiz}", suche)
-            || nummer.Length >= 4 && Nummer(k.Telefon).Contains(nummer, StringComparison.Ordinal)).Take(hoechstens)];
+        using var db = datenbank.Oeffnen();
+        var personen = db.Zeilen("SELECT kunde_id, concat_ws(char(10), name, aufgabe, mail), telefon FROM ansprechpartner",
+            z => (Kunde: z.GetInt64(0), Text: z.GetString(1), Telefon: z.TextOderNull("telefon"))).ToLookup(p => p.Kunde);
+        return [.. Liste().Where(k => Passt(string.Join('\n', [k.Name, k.Ansprechpartner, k.Mail, k.Anschrift, k.Notiz, .. personen[k.Id].Select(p => p.Text)]), suche)
+            || nummer.Length >= 4 && personen[k.Id].Select(p => p.Telefon).Append(k.Telefon).Any(t => Nummer(t).Contains(nummer, StringComparison.Ordinal))).Take(hoechstens)];
     }
 
     public List<(long KundeId, string Kunde, string Rechner, string Benutzer)> ComputerSuchen(string suche, int hoechstens) {
@@ -121,5 +200,6 @@ public sealed partial class Kunden(Datenbank datenbank) {
 
     private static Kunde KundeLesen(SqliteDataReader z) => new(
         z.GetInt64(0), z.Text("name"), z.TextOderNull("ansage"), z.GetInt64(3) != 0,
-        z.TextOderNull("ansprechpartner"), z.TextOderNull("telefon"), z.TextOderNull("notiz"), z.GetInt32(7), z.GetInt32(8), z.ZeitOderNull("zuletzt_um"));
+        z.TextOderNull("ansprechpartner"), z.TextOderNull("telefon"), z.TextOderNull("notiz"), z.GetInt32(7), z.GetInt32(8), z.ZeitOderNull("zuletzt_um"),
+        z.TextOderNull("mail"), z.TextOderNull("anschrift"));
 }

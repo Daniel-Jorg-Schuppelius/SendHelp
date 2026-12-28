@@ -225,7 +225,7 @@ Antwort auf Meldung und Statusabfrage:
 
 Der Empfänger hat einen eigenen, sperrbaren Schlüssel. Er erhält nur, was für den
 Rückruf nötig ist: Kunde, Dringlichkeit, Zeiten, Meldungstext, Telefonnummer, E-Mail-Adresse, Abgleichnummer, Status und die AnyDesk-IDs. Die übrige Diagnose und der Screenshot öffnen sich in der Webübersicht nach Anmeldung. Dort stehen
-auch der Verlauf je Kunde, die Kundenakte mit Kontakt, Notizen und Computern, die erfassten Zeiten und die Verwaltung.
+auch der Verlauf je Kunde, die Kundenakte mit Anschrift, Ansprechpartnern, Notizen und Computern, die erfassten Zeiten und die Verwaltung.
 
 Der Dienst startet für jeden Anruf baresip und steuert es über dessen Standardeingabe. Der Tastendruck
 kommt über die Ausgabe zurück. Wird eine Meldung am PC gelesen,
@@ -273,7 +273,7 @@ Technische Vorgaben:
 - Ein Arbeitsplatz wird 12 Monate nach der letzten Verbindung gelöscht, wenn es keine Meldung mehr von ihm gibt.
   Für einen PC gilt dieselbe Frist, sobald kein Arbeitsplatz mehr daran hängt.
   Kunden, PCs und einzelne Arbeitsplätze lassen sich jederzeit mit allen Meldungen löschen.
-- Kontakt und Notizen je Kunde bleiben, bis der Betreuer sie oder den Kunden löscht. Notizen zu einer Meldung
+- Anschrift, Ansprechpartner und Notizen je Kunde bleiben, bis der Betreuer sie oder den Kunden löscht. Notizen zu einer Meldung
   verschwinden mit ihr. Erfasste Zeiten bleiben drei Jahre und enthalten nie von selbst den Meldungstext.
   Rückfragen und Antworten verschwinden mit ihrer Meldung.
   Termine bleiben ein Jahr ab ihrem Beginn oder bis zum Löschen des Kunden.
@@ -284,12 +284,12 @@ Technische Vorgaben:
   erkennen. Das Protokoll wird spätestens nach 30 Tagen gelöscht und liegt nicht in den Sicherungen.
 - Meldungstext und Diagnose stehen nie in Protokollen, Ansagen oder E-Mails.
 - Der Telefonanbieter überträgt bei einem Anruf den Namen des Kunden in der Ansage. Auf Wunsch wird
-  stattdessen eine Kundennummer angesagt, bei Kanzleien ist das die Vorgabe.
+  stattdessen eine Kundennummer angesagt, bei Steuerbüros und Pflegediensten ist das die Vorgabe.
 - Es werden nur Daten gesammelt, wenn jemand meldet. Eine laufende Überwachung gibt es in Version 1 nicht.
   Ein eingerichteter Client verbindet sich nur einmal am Tag, ohne Diagnosedaten, damit er nicht als aufgegeben gilt.
 
 Vor dem ersten Kunden rechtlich klären: Auftragsverarbeitungsvertrag, Datenschutzhinweis und bei
-Kanzleien die Verschwiegenheit nach § 203 StGB. Das Konzept ersetzt keine Rechtsberatung.
+Steuerbüros und Pflegediensten die Verschwiegenheit nach § 203 StGB. Das Konzept ersetzt keine Rechtsberatung.
 
 ## 7. Wann Version 1 fertig ist
 

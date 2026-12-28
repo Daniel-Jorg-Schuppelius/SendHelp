@@ -60,11 +60,12 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 |---|---|
 | Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Uhr, Rückruf und Abschluss, rechts Kunde, Computer und frühere Meldungen |
 | Neue Meldung | Anrufe, Mails und Gespräche selbst notieren, mit oder ohne Computer |
-| Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, einzelne Woche per Klick im Graphen |
+| Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, Filter nach Kunde, Dringlichkeit und Stand, einzelne Woche per Klick im Graphen |
 | Termine | Woche mit Terminen und zugesagten Rückrufen, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
-| Kunden | Anlegen, Kontakt, Notiz, Computer mit AnyDesk und Laufwerken, Verlauf, Zeiten ohne Meldung |
+| Kunden | Anlegen, Name, Anschrift, mehrere Ansprechpartner, Notiz, Computer mit AnyDesk und Laufwerken, Verlauf, Zeiten ohne Meldung |
 | Einstellungen eines Kunden | Kundencodes für eine Stunde, einen Tag oder eine Woche, PCs und ihre Benutzer sperren oder löschen, Name im Anruf, Anruf nachts, Kunden löschen |
-| Zeiten | Je Monat und Kunde, auch als CSV für Excel |
+| Computer | Alle PCs aller Kunden: volle Laufwerke, ausstehende Neustarts und solche, die sich 14 Tage nicht gemeldet haben |
+| Zeiten | Je Monat und Kunde oder alles noch nicht Abgerechnete, ändern, als abgerechnet markieren, auch als CSV für Excel |
 | Auswertung | Meldungen je Woche und Kunde, Zeit je Monat, Vergleich mit dem Vormonat |
 | Suchen (Strg+K) | Kunden, Ansprechpartner, Telefonnummern in jeder Schreibweise, Computer und Meldungen |
 | Textbausteine | Antworten an Kunden und Lösungen für die Notiz, in der Meldung mit einem Klick einzufügen; zu erreichen über Verwaltung und Meldung |
@@ -75,6 +76,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Die Reaktionszeit ist der Median und zählt nur Meldungen, die in der Servicezeit eingingen.
 - Der Vormonat zählt im Vergleich nur bis zum selben Tag.
 - Erfasste Zeiten bleiben drei Jahre (`Loeschfristen:Zeit`), auch wenn die Meldung schon gelöscht ist. Mit dem Kunden verschwinden sie.
+- Abgerechnete Zeiten lassen sich nicht ändern oder entfernen, bis „abgerechnet“ zurückgenommen ist.
 - „Rückfrage“ in der Meldung schickt dem Kunden eine Nachricht, er antwortet im Fenster seiner Meldung. Das braucht den Client
   ab 0.5.0. Ältere zeigen die Frage nicht an, dann steht sie im Leitstand weiter als „noch nicht beim Kunden“.
 - Ab Client 0.6.0 geht bei einer Rückfrage unten rechts ein kleines Fenster mit Frage und Antwortfeld auf, ohne die Tastatur zu
@@ -137,7 +139,7 @@ Gebraucht werden zwei Pakete aus Debian: `baresip-core` und `libttspico-utils` (
 ```bash
 verwalten testanruf                    # ruft sofort an und zeigt das Ergebnis
 verwalten testmail
-verwalten kunde-ansage "Kanzlei X" 4711  # Nummer statt Name in Ansage und E-Mail
+verwalten kunde-ansage "Steuerbüro X" 4711  # Nummer statt Name in Ansage und E-Mail
 ```
 
 Jeden Montag um 9:30 Uhr kommt ein Testanruf. Bleibt er ohne Taste, folgt eine E-Mail. `Anruf__Testtag=` schaltet

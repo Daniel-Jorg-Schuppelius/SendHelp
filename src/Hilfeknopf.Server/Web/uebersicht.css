@@ -47,10 +47,23 @@ a { color: var(--akzent); }
 .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-bottom: 1rem; }
 .kopf h1, .kopf h2 { margin-bottom: 0; }
 .kopf:has(> h2) { align-items: last baseline; margin-bottom: .6rem; }
+.kopf > .reiter + .knopf { margin-left: .5rem; }
+/* In jeder Karte steht die Überschrift oben drin, auf jeder Seite gleich. */
+.karte > h2:first-child, .karte > .kopf h2 { margin-top: 0; }
+.menue.rechts > .flaeche { left: auto; right: 0; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.filter p, .filter .suche { margin: 0; }
+.filter select { width: auto; max-width: 18rem; margin: 0; background: var(--flaeche); }
+.filter .reihe { align-items: center; }
+.filter .suche { flex: 1 1 18rem; max-width: 34rem; }
+.nebenbei { color: var(--leise); font-size: .92rem; }
+.umbruch { white-space: pre-line; }
+.knoepfe .abgesetzt { margin-left: auto; }
 .rechts, .reiter { margin-left: auto; }
-.rechts .knopf, p > .knopf { margin-left: .5rem; }
+p.rechts > .knopf { margin-left: .5rem; }
 .reiter { display: flex; gap: .25rem; }
 .reiter a { padding: .3rem .8rem; border-radius: 6px; text-decoration: none; }
+.reiter a span { color: var(--leise); font-weight: 400; font-variant-numeric: tabular-nums; }
 .reiter a:hover { background: var(--leiste); }
 .reiter [aria-current] { background: var(--gewaehlt); color: var(--text); font-weight: 600; }
 main .warnzeile, main .kundennotiz { max-width: none; }
@@ -90,7 +103,9 @@ main.leitstand { display: grid; grid-template-columns: 21rem minmax(0, 1fr); max
 .postfach a:focus-visible { outline-offset: -2px; }
 .postfach .erledigt a:not([aria-current]) { color: var(--leise); }
 .kopfzeile { display: flex; gap: .75rem; }
-.kopfzeile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.kopfzeile { align-items: baseline; }
+.kopfzeile b { overflow-wrap: anywhere; font-weight: 600; }
+.kopfzeile .zeit { flex: none; white-space: nowrap; }
 .postfach .status, .postfach .zeit { font-size: .85rem; }
 .postfach .status.fehler { color: var(--rot); font-weight: 600; }
 .postfach .status.antwort { color: var(--akzent); font-weight: 600; }
@@ -250,11 +265,18 @@ blockquote small { display: block; }
 .liste .status.fehler, .liste .status.warnung { font-weight: 600; }
 .liste .status.warnung { color: var(--gelb); }
 @container (min-width: 46rem) {
-    .liste li:has(.wer) { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr) minmax(4.5rem, auto) 17.5rem; align-items: center; }
+    .liste li:has(.wer) { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr) 6.5rem; align-items: center; }
+    .liste .knoepfe { grid-column: 2 / -1; }
     .liste li:has(.wer) .was { grid-column: 2; grid-row: 1; }
     .liste li:has(.wer) .zeit { grid-column: 3; }
-    .liste .knoepfe { grid-column: 4; grid-row: 1; margin: 0; width: auto; justify-content: flex-end; }
     .liste .wer .leise { display: block; }
+}
+/* Jeder Knopf hat seinen festen Platz, damit gleiche untereinander stehen. */
+@container (min-width: 66rem) {
+    .liste li:has(.wer) { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr) 6.5rem 25rem; }
+    .liste .knoepfe { grid-column: 4; grid-row: 1; margin: 0; width: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .liste .knoepfe .knopf, .liste .knoepfe button { width: 100%; padding-inline: .3rem; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+    .k1 { grid-column: 1; } .k2 { grid-column: 2; } .k3 { grid-column: 3; } .k4 { grid-column: 4; }
 }
 .zeit { margin-left: auto; font-variant-numeric: tabular-nums; }
 .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -273,7 +295,7 @@ button.haupt, .knopf.haupt { background: var(--voll); border-color: var(--voll);
 button.haupt:hover, .knopf.haupt:hover { background: #1665b4; }
 button.still { border: 0; background: none; color: var(--leise); padding: .25rem 0; }
 button.still:hover { color: var(--text); text-decoration: underline; }
-.knopf.gefahr { color: var(--rot); }
+.knopf.gefahr, button.gefahr { color: var(--rot); }
 button.gefahr-voll { background: #a32d2d; border-color: #a32d2d; color: #fff; }
 .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 label { display: block; font-size: .92rem; }
@@ -304,8 +326,6 @@ legend { padding: 0; margin-bottom: .3rem; font-size: .92rem; }
 .zeilen li > :first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 .karte.zeilen { padding: .2rem 1.1rem; }
 .karte.zeilen li:last-child { border-bottom: 0; }
-.kontakt { max-width: 34rem; border: 0; }
-.kontakt[open] summary { margin-bottom: .75rem; }
 .zeilen small, .daten small { display: block; font-weight: 400; }
 .gesperrt b { text-decoration: line-through; }
 .karte .zeitformular { margin-top: .5rem; }
@@ -320,11 +340,49 @@ details th { width: 35%; font-weight: 400; color: var(--leise); }
 .daten .zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .daten th:last-child, .daten td:last-child { padding-right: 0; }
 
+.rollbar { position: relative; }
+.fest { white-space: nowrap; }
+.knopfzelle { text-align: right; white-space: nowrap; }
+.knopfzelle .knopf, .knopfzelle button { margin-left: .4rem; }
+.daten td .marke { margin: 0 .2rem .2rem 0; }
+.daten .platten { width: 19rem; }
+.daten .laufwerke th, .daten .laufwerke td { border: 0; padding: .1rem .75rem .1rem 0; font-weight: 400; }
+.daten .laufwerke td:last-child { text-align: right; }
+.daten input[type=checkbox] { width: 1.05rem; height: 1.05rem; margin: .2rem 0 0; }
+.zeitentabelle th:first-child, .zeitentabelle td:first-child:not(.zahl) { width: 2.2rem; }
+.zeitentabelle .gruppe > * { background: var(--leiste); vertical-align: middle; }
+.zeitentabelle .gruppe > :first-child { padding-left: .75rem; }
+.zeitentabelle .gruppe > :last-child { padding-right: .75rem; }
+.zeitentabelle tr:not(.gruppe) > :first-child { padding-left: .75rem; }
+.zeitentabelle tr:not(.gruppe) > :last-child { padding-right: .75rem; }
+.karte.rollbar:has(.zeitentabelle) { padding: 0; }
+.karte.rollbar > p { margin: .9rem .75rem; }
+
+.karte > .zeilen:last-child > li:last-child, .liste > li:last-child { border-bottom: 0; }
+
+/* Kundenakte: links Computer und Verlauf, rechts zum Nachschlagen */
+.akte { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; align-items: start; gap: 1.25rem; margin-top: 1rem; }
+.haupt-spalten, .neben-spalte { display: grid; align-items: start; gap: 1.25rem; min-width: 0; }
+.neben-spalte details { border: 0; padding: .5rem 0 0; }
+.neben-spalte summary { font-weight: 400; color: var(--akzent); }
+.neben-spalte details[open] > summary { margin-bottom: .75rem; }
+.neben-spalte .kopf a { font-size: .92rem; }
+.person { padding: .6rem 0; border-bottom: 1px solid var(--linie); overflow-wrap: anywhere; }
+.person details { padding-top: .1rem; }
+.summen dd { text-align: right; font-variant-numeric: tabular-nums; }
+.zeilen li.pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 16rem) 6.5rem; }
+.pc .knoepfe { justify-content: flex-end; }
+@media (min-width: 130rem) { .haupt-spalten { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 75rem) { .akte { grid-template-columns: minmax(0, 1fr); } }
+.zeilen .benutzer { flex: 1 0 100%; list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--linie); }
+.zeilen .benutzer li { flex-wrap: nowrap; padding: .15rem 0; border: 0; }
+.zeilen .benutzer li > :first-child { flex: 1 1 auto; }
+
 /* Graphen */
+.spur { fill: var(--linie); }
 .nebeneinander { display: grid; }
 .nebeneinander { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 3rem; }
 .nebeneinander:has(> .karte) { gap: 1.25rem; align-items: start; }
-.nebeneinander > .karte h2:first-child, .nebeneinander > .karte > .kopf h2 { margin-top: 0; }
 .karte.flaeche { padding: 0; overflow: hidden; }
 .karte.flaeche li:last-child { border-bottom: 0; }
 .auswertung section, .nebeneinander section { min-width: 0; }
@@ -348,7 +406,7 @@ details th { width: 35%; font-weight: 400; color: var(--leise); }
 .vergleich thead th { font-size: .88rem; }
 .vergleich tbody td { color: var(--leise); }
 .vergleich tbody th + td { font-size: 1.35rem; font-weight: 600; color: var(--text); line-height: 1.3; }
-.saeulen { display: block; width: 100%; max-width: 46rem; height: auto; }
+.saeulen { display: block; width: 100%; max-width: 56rem; height: auto; }
 .saeulen text { font-size: 11px; fill: var(--leise); text-anchor: middle; }
 .saeulen .zahl { fill: var(--text); }
 .saeulen .achse { stroke: var(--rand); stroke-width: 1; }
@@ -385,8 +443,9 @@ details th { width: 35%; font-weight: 400; color: var(--leise); }
     .mit-leiste { display: block; }
     .leiste { position: static; height: auto; flex-flow: row wrap; align-items: center; gap: .4rem .75rem; padding: .6rem; }
     .marke-name svg { width: 1.5rem; height: 1.5rem; }
-    .leiste nav { order: 3; display: flex; flex-wrap: wrap; width: 100%; }
-    .leiste nav a { display: flex; align-items: center; padding: .4rem .55rem; font-size: .92rem; }
+    /* Eine Zeile zum Wischen. Das Skript rückt den aktuellen Bereich ins Bild. */
+    .leiste nav { order: 3; display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .leiste nav a { flex: none; display: flex; align-items: center; padding: .4rem .55rem; font-size: .92rem; }
     .leiste nav a svg { display: none; }
     .leiste nav .anzahl { position: static; }
     .leiste-unten { margin: 0 0 0 auto; display: flex; align-items: center; gap: .9rem; }
@@ -399,4 +458,37 @@ details th { width: 35%; font-weight: 400; color: var(--leise); }
     .werkzeuge { position: relative; }
     .textfeld label small { display: block; margin: 0; }
     .uhr { margin-left: 0; }
+    .kopf .rechts, .kopf .reiter { margin-left: 0; }
+    .reiter { flex-wrap: wrap; }
+    .kopf .menue.rechts > .flaeche { left: 0; right: auto; }
+    .zeilen li.pc { grid-template-columns: minmax(0, 1fr); }
+    .pc .knoepfe { justify-content: flex-start; }
+    .filter > *, .filter .suche { flex: 1 1 100%; }
+    .filter select { flex: 1 1 9rem; min-width: 0; }
+    /* Tabellen werden zu Blöcken mit Bezeichnung vor jedem Wert. */
+    .stapel, .stapel tbody { display: block; }
+    .stapel thead { display: none; }
+    .stapel > tbody > tr { display: grid; gap: .2rem; padding: .8rem 0; border-bottom: 1px solid var(--linie); }
+    .stapel > tbody > tr:last-child { border-bottom: 0; }
+    .stapel > tbody > tr > * { width: auto; padding: 0; border: 0; text-align: left; }
+    .stapel > tbody > tr > td[data-name] { display: grid; grid-template-columns: 9rem minmax(0, 1fr); justify-items: start; }
+    .stapel > tbody > tr > td[data-name]::before { content: attr(data-name); color: var(--leise); }
+    .stapel .nur-breit { display: none; }
+    .stapel .knopfzelle .knopf { margin: .3rem .4rem 0 0; }
+    .stapel > tbody > tr > td[data-name] > small { grid-column: 2; }
+    .stapel > tbody > tr > td[data-name="Laufwerke"] { display: block; }
+    .stapel > tbody > tr > td[data-name="Laufwerke"]::before { content: none; }
+    .stapel > tbody > tr > td[data-name="Hinweise"]:not(:has(.marke)) { display: none; }
+    .zeitentabelle, .zeitentabelle tbody { display: block; }
+    .zeitentabelle thead { display: none; }
+    .zeitentabelle tr { display: grid; grid-template-columns: 1.8rem auto minmax(0, 1fr) auto; align-items: center; gap: .2rem .6rem; padding: .6rem .75rem; border-bottom: 1px solid var(--linie); }
+    .zeitentabelle tr.gruppe { background: var(--leiste); }
+    .zeitentabelle tr > *, .zeitentabelle tr:not(.gruppe) > :first-child, .zeitentabelle tr:not(.gruppe) > :last-child, .zeitentabelle .gruppe > * { width: auto; padding: 0; border: 0; }
+    .zeitentabelle tr:not(.gruppe) > :nth-child(1) { grid-area: 1 / 1 / 3; }
+    .zeitentabelle tr:not(.gruppe) > :nth-child(3) { grid-area: 2 / 2 / auto / 4; }
+    .zeitentabelle tr:not(.gruppe) > :nth-child(4) { grid-area: 1 / 4; }
+    .zeitentabelle tr:not(.gruppe) > :nth-child(5) { grid-area: 1 / 3; }
+    .zeitentabelle tr:not(.gruppe) > :nth-child(6) { grid-area: 2 / 4; }
+    .zeitentabelle tr.gruppe > :nth-child(1) { grid-column: 1 / 4; width: auto; padding: 0; text-align: left; }
+    .zeitentabelle tr.gruppe > :nth-child(3) { grid-column: 1 / -1; padding: 0; }
 }

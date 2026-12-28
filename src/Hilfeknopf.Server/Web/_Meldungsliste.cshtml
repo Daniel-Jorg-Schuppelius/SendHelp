@@ -28,12 +28,12 @@
             @if (!kurz && !fertig) {
                 <div class="knoepfe">
                     @if (neu || m is { Status: MeldungsStatus.Gesehen, BestaetigtPer: Weg.Telefon }) {
-                        <form method="post" asp-page="/Index" asp-page-handler="Gesehen"><input type="hidden" name="id" value="@m.Id"><input type="hidden" name="zurueck" value="@hier"><button>Gesehen</button></form>
+                        <form class="k1" method="post" asp-page="/Index" asp-page-handler="Gesehen"><input type="hidden" name="id" value="@m.Id"><input type="hidden" name="zurueck" value="@hier"><button>Gesehen</button></form>
                     }
-                    @if (telefon.Link is not null) {<a class="knopf" href="@telefon.Link" title="@telefon.Nummer">Anrufen</a>}
-                    @if (Mailadresse.Link(m.Mail, m.Abgleichnummer) is { } mail) {<a class="knopf" href="@mail" title="@m.Mail">E-Mail</a>}
+                    @if (telefon.Link is not null) {<a class="knopf k2" href="@telefon.Link" title="@telefon.Nummer">Anrufen</a>}
+                    @if (Mailadresse.Link(m.Mail, m.Abgleichnummer) is { } mail) {<a class="knopf k3" href="@mail" title="@m.Mail">E-Mail</a>}
                     @foreach (var ziel in m.AnyDesk.Where(a => a.Adresse() is not null).Take(2)) {
-                        <a class="knopf" href="@ziel.Adresse()" title="@ziel.LesbareId() @ziel.Hinweis">@ziel.Name</a>
+                        <a class="knopf k4" href="@ziel.Adresse()" title="@ziel.LesbareId() @ziel.Hinweis">@ziel.Name</a>
                     }
                 </div>
             }

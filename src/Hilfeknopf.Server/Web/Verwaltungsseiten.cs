@@ -15,11 +15,12 @@ public sealed class KundenModel(Kunden kunden, Zugaenge zugaenge) : PageModel {
     public IReadOnlyList<Kunde> Liste { get; private set; } = [];
     public Einmalig? Neu { get; private set; }
     public string? Fehler { get; private set; }
+    public string? Name { get; private set; }
 
     public void OnGet() => Liste = kunden.Liste();
 
     public IActionResult OnPost(string? name, string dauer = Zugaenge.Codestandard) {
-        name = name?.Trim() ?? "";
+        Name = name = name?.Trim() ?? "";
         if (name.Length is 0 or > Grenzen.Name) {
             Fehler = "Bitte einen Namen angeben.";
         } else {
@@ -41,6 +42,12 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
     public IReadOnlyList<Zeiteintrag> Zeiten { get; private set; } = [];
     public IReadOnlyList<Zeiteintrag> ZeitenVormonat { get; private set; } = [];
     public IReadOnlyList<Termin> Termine { get; private set; } = [];
+    public IReadOnlyList<Kontaktperson> Personen { get; private set; } = [];
+    public int NichtAbgerechnet { get; private set; }
+
+    /// <summary>Was abgewiesen wurde, damit nichts Getipptes verloren geht.</summary>
+    public Stammdaten? Eingabe { get; private set; }
+    public Kontaktperson? PersonEingabe { get; private set; }
     public string? Fehler { get; private set; }
 
     public IActionResult OnGet(long id) {
@@ -53,15 +60,38 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
         Verlauf = [.. meldungen.Liste(nurOffene: true, id), .. meldungen.Liste(nurOffene: false, id).Where(z => z.Meldung.Status == MeldungsStatus.Erledigt).Take(12)];
         Zeiten = zeiten.Monat(ansicht.Heute, id);
         Termine = termine.ZumKunden(id, erledigte: 5);
+        Personen = kunden.Personen(id);
+        NichtAbgerechnet = zeiten.NichtAbgerechnet(id).Sum(z => z.Minuten);
         ZeitenVormonat = zeiten.Monat(ansicht.Heute.AddMonths(-1), id);
         return Page();
     }
 
-    public IActionResult OnPostKontakt(long id, string? ansprechpartner, string? telefon, string? notiz) {
-        if (ansprechpartner?.Length > KundenGrenzen.Ansprechpartner || telefon?.Length > KundenGrenzen.Telefon || notiz?.Length > KundenGrenzen.Notiz) {
-            return MitFehler(id, "Ein Eintrag ist zu lang.");
+    public IActionResult OnPostKontakt(long id, Stammdaten daten) {
+        if (kunden.Lesen(id) is null) {
+            return NotFound();
         }
-        return kunden.KontaktSpeichern(id, ansprechpartner, telefon, notiz) ? Zurueck(id) : NotFound();
+        if (kunden.StammdatenSpeichern(id, daten) is { } fehler) {
+            Eingabe = daten;
+            return MitFehler(id, fehler);
+        }
+        return Zurueck(id);
+    }
+
+    /// <param name="person">Null legt jemanden neu an.</param>
+    public IActionResult OnPostPerson(long id, long? person, string? name, string? aufgabe, string? telefon, string? mail) {
+        if (kunden.Lesen(id) is null) {
+            return NotFound();
+        }
+        if (kunden.PersonSpeichern(id, person, name, aufgabe, telefon, mail) is { } fehler) {
+            PersonEingabe = new Kontaktperson(person ?? 0, name ?? "", aufgabe, telefon, mail);
+            return MitFehler(id, fehler);
+        }
+        return Zurueck(id);
+    }
+
+    public IActionResult OnPostPersonLoeschen(long id, long person) {
+        kunden.PersonLoeschen(id, person);
+        return Zurueck(id);
     }
 
     public IActionResult OnPostZeit(long id, string? tag, int? minuten, string? wofuer) {
@@ -145,25 +175,108 @@ public sealed class KundeneinstellungenModel(Kunden kunden, Zugaenge zugaenge) :
     private RedirectToPageResult Zurueck(long id, string stelle) => RedirectToPage("/Kundeneinstellungen", null, new { id }, stelle);
 }
 
-public sealed class ZeitenModel(Zeiten zeiten, Ansicht ansicht) : PageModel {
+/// <summary>Ein Monat oder alles, was noch nicht abgerechnet ist.</summary>
+public sealed class ZeitenModel(Zeiten zeiten, Kunden kunden, Ansicht ansicht) : PageModel {
     public DateOnly Monat { get; private set; }
+    public bool Offen { get; private set; }
+    public long? Kunde { get; private set; }
     public bool IstAktuell => Monat.AddMonths(1) > ansicht.Heute;
     public IReadOnlyList<Zeiteintrag> Liste { get; private set; } = [];
+    public IReadOnlyList<Kunde> Kunden { get; private set; } = [];
 
     public static string Kurz(DateOnly monat) => Zeiten.Tagestext(monat)[..7];
 
-    public IActionResult OnGet(string? monat) {
-        if (monat is not null && Zeiten.TagLesen(monat + "-01") is null) {
+    /// <summary>Die Auswahl, wie sie in Adressen steht.</summary>
+    public string Auswahl(DateOnly? monat, bool offen, long? kunde) =>
+        (offen ? "?offen=true" : $"?monat={Kurz(monat ?? Monat)}") + (kunde is { } k ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"&kunde={k}") : "");
+
+    public IActionResult OnGet(string? monat, bool offen, long? kunde) {
+        if (monat is not null && Zeiten.TagLesen(monat + "-01") is not { Year: > 2000 and < 9000 }) {
             return NotFound();
         }
+        (Offen, Kunde, Kunden) = (offen, kunde, kunden.Liste());
         Monat = Zeiten.TagLesen(monat + "-01") ?? new DateOnly(ansicht.Heute.Year, ansicht.Heute.Month, 1);
-        Liste = zeiten.Monat(Monat);
+        Liste = offen ? zeiten.NichtAbgerechnet(kunde) : zeiten.Monat(Monat, kunde);
         return Page();
     }
 
-    public IActionResult OnPostLoeschen(long id, string? monat) {
-        zeiten.Loeschen(id);
-        return RedirectToPage(new { monat });
+    /// <param name="gruppe">Alle gezeigten Einträge eines Kunden. Was erst später dazukam, bleibt so offen.</param>
+    /// <param name="wieder">Ebenso, aber um "abgerechnet" zurückzunehmen.</param>
+    /// <param name="id">Sonst die angehakten.</param>
+    public IActionResult OnPostAbrechnen(string? gruppe, string? wieder, long[] id, string? monat, bool offen, long? kunde) {
+        zeiten.Abrechnen((wieder ?? gruppe)?.Split(',').Select(t => long.TryParse(t, out var nr) ? nr : 0) ?? id, wieder is null ? ansicht.Jetzt.UtcDateTime : null);
+        return RedirectToPage(new { monat = offen ? null : monat, offen = offen ? "true" : null, kunde });
+    }
+}
+
+public sealed class ZeitModel(Zeiten zeiten, Ansicht ansicht) : PageModel {
+    public Zeiteintrag Eintrag { get; private set; } = null!;
+    public string Zurueck { get; private set; } = "/zeiten";
+    public string? Fehler { get; private set; }
+    public string? Tag { get; private set; }
+    public int? Minuten { get; private set; }
+    public string? Wofuer { get; private set; }
+
+    public IActionResult OnGet(long id, string? zurueck) {
+        if (zeiten.Eintrag(id) is not { } z) {
+            return NotFound();
+        }
+        (Eintrag, Tag, Minuten, Wofuer) = (z, Zeiten.Tagestext(z.Tag), z.Minuten, z.Wofuer);
+        Zurueck = Url.IsLocalUrl(zurueck) ? zurueck! : $"/zeiten?monat={ZeitenModel.Kurz(z.Tag)}";
+        return Page();
+    }
+
+    public IActionResult OnPost(long id, string? tag, int? minuten, string? wofuer, string? zurueck) {
+        if (OnGet(id, zurueck) is NotFoundResult nichts) {
+            return nichts;
+        }
+        Fehler = ansicht.ZeitPruefen(tag, minuten, wofuer, Eintrag.Tag);
+        if (Fehler is null && !zeiten.Aendern(id, Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer)) {
+            Fehler = "Der Eintrag ist schon abgerechnet.";
+        }
+        if (Fehler is null) {
+            return LocalRedirect(Zurueck);
+        }
+        (Tag, Minuten, Wofuer) = (tag, minuten, wofuer);
+        return Page();
+    }
+
+    public IActionResult OnPostLoeschen(long id, string? zurueck) {
+        if (OnGet(id, zurueck) is NotFoundResult nichts) {
+            return nichts;
+        }
+        if (!zeiten.Loeschen(id)) {
+            Fehler = "Der Eintrag ist schon abgerechnet.";
+            return Page();
+        }
+        return LocalRedirect(Zurueck);
+    }
+
+    /// <summary>Nimmt "abgerechnet" zurück und bleibt auf der Seite, denn meist soll danach etwas geändert werden.</summary>
+    public IActionResult OnPostOeffnen(long id, string? zurueck) {
+        zeiten.Abrechnen([id], null);
+        return RedirectToPage(new { id, zurueck });
+    }
+}
+
+/// <summary>Alle PCs aller Kunden, damit Auffälliges nicht erst mit der nächsten Meldung auffällt.</summary>
+public sealed class ComputerModel(Kunden kunden, Ansicht ansicht) : PageModel {
+    /// <summary>So lange darf ein PC still sein, etwa über einen Urlaub.</summary>
+    public const int StillTage = 14;
+
+    public string? Art { get; private set; }
+    public int Alle { get; private set; }
+    public int Auffaellige { get; private set; }
+    public int Stille { get; private set; }
+    public IReadOnlyList<Computerzeile> Liste { get; private set; } = [];
+
+    public bool Still(Computerzeile c) => !c.Gesperrt && ansicht.Jetzt.UtcDateTime - c.ZuletztUm > TimeSpan.FromDays(StillTage);
+
+    public void OnGet(string? art) {
+        Art = art is "auffaellig" or "still" ? art : null;
+        var alle = kunden.Computeruebersicht();
+        (Alle, Auffaellige, Stille) = (alle.Count, alle.Count(c => c.Daten.Auffaellig.Count > 0), alle.Count(Still));
+        Liste = [.. alle.Where(c => Art switch { "auffaellig" => c.Daten.Auffaellig.Count > 0, "still" => Still(c), _ => true })];
     }
 }
 

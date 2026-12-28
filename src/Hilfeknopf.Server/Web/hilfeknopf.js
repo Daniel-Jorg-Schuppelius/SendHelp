@@ -61,12 +61,13 @@
         if (!immer && id === 'liste' && drin?.matches('button')) {
             return;
         }
-        const [hoehe, ziel] = [alt.scrollTop, drin?.getAttribute('href')];
+        const [hoehe, weite, ziel] = [alt.scrollTop, alt.scrollLeft, drin?.getAttribute('href')];
         if (!immer && alt.classList.contains('start')) {
             frisch.classList.add('start');
         }
         alt.replaceWith(document.adoptNode(frisch));
         frisch.scrollTop = immer && id === 'einzeln' ? 0 : hoehe;
+        frisch.scrollLeft = weite;
         if (ziel) {
             [...frisch.querySelectorAll('a')].find(a => a.getAttribute('href') === ziel)?.focus({ preventScroll: true });
         }
@@ -394,6 +395,16 @@
             entwurfMitnehmen();
         }
     });
+    // ---- Auswahllisten zum Filtern wirken sofort, ohne Skript gibt es den Knopf ----
+    document.querySelectorAll('form[data-sofort]').forEach(f => {
+        $('button', f).hidden = true;
+        f.addEventListener('change', () => f.requestSubmit());
+    });
+    const bereiche = $('#bereiche');
+    const hier = $('[aria-current]', bereiche);
+    if (hier) {
+        bereiche.scrollLeft = hier.offsetLeft - (bereiche.clientWidth - hier.offsetWidth) / 2;
+    }
     entwurfEinsetzen();
     neuesteNachricht();
 

@@ -181,7 +181,8 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
     /// </summary>
     /// <param name="suche">Alle Wörter müssen vorkommen, irgendwo in Text, Notiz, Hinweis, Nachrichten, Kunde, Rechner oder Benutzer.</param>
     /// <param name="zeitraum">Eingegangen ab Von und vor Bis, in UTC.</param>
-    public List<Listenzeile> Liste(bool nurOffene, long? kunde = null, string? suche = null, (DateTime Von, DateTime Bis)? zeitraum = null, int hoechstens = JeAntwort) {
+    public List<Listenzeile> Liste(bool nurOffene, long? kunde = null, string? suche = null, (DateTime Von, DateTime Bis)? zeitraum = null, int hoechstens = JeAntwort,
+        Dringlichkeit? dringlichkeit = null, MeldungsStatus? status = null) {
         using var db = datenbank.Oeffnen();
         // Das LIKE von SQLite kennt bei Umlauten keine Groß- und Kleinschreibung.
         db.CreateFunction("passt", (string text, string gesucht) => Kunden.Passt(text, gesucht));
@@ -190,12 +191,14 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
             WHERE ($offen = 0 OR m.status <> 'Erledigt') AND ($kunde IS NULL OR k.id = $kunde)
                 AND ($suche IS NULL OR passt(concat_ws(char(10), m.text, m.notiz, m.hinweis, k.name, a.rechner, a.benutzer,
                     (SELECT group_concat(text, char(10)) FROM nachrichten n WHERE n.meldung_id = m.id)), $suche))
+                AND ($dringlichkeit IS NULL OR m.dringlichkeit = $dringlichkeit) AND ($status IS NULL OR m.status = $status)
                 AND ($von IS NULL OR m.eingegangen_um >= $von AND m.eingegangen_um < $bis)
             ORDER BY CASE WHEN $offen = 0 OR antwort_um IS NOT NULL THEN 0 WHEN m.status = 'Rueckruf' AND m.rueckruf_um < $jetzt THEN 0 WHEN m.status = 'Angekommen' THEN 1 ELSE 2 END,
                      CASE WHEN $offen = 0 THEN 0 WHEN m.dringlichkeit = 'Arbeitsunfaehig' THEN 0 WHEN m.dringlichkeit = 'Stoert' THEN 1 ELSE 2 END,
                      CASE WHEN $offen = 0 THEN -m.eingegangen_um ELSE COALESCE(m.rueckruf_um, m.status_um) END LIMIT $n
             """, ListenzeileLesen, ("$offen", nurOffene ? 1 : 0), ("$kunde", kunde), ("$suche", string.IsNullOrWhiteSpace(suche) ? null : suche),
-            ("$von", zeitraum?.Von.Millisekunden()), ("$bis", zeitraum?.Bis.Millisekunden()), ("$jetzt", Jetzt.Millisekunden()), ("$n", hoechstens));
+            ("$von", zeitraum?.Von.Millisekunden()), ("$bis", zeitraum?.Bis.Millisekunden()), ("$jetzt", Jetzt.Millisekunden()), ("$n", hoechstens),
+            ("$dringlichkeit", dringlichkeit?.ToString()), ("$status", status?.ToString()));
     }
 
     public List<Listenzeile> ErledigtSeit(DateTime ab, int hoechstens) {

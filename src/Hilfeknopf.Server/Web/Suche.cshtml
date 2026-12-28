@@ -4,7 +4,7 @@
     ViewData["Title"] = "Suchen";
     ViewData["Bereich"] = "suche";
 }
-<h1>Suchen</h1>
+<div class="kopf"><h1>Suchen</h1></div>
 <partial name="_Suchfeld" model="Model.Suche" />
 <div id="treffer">
     @if (Model.Suche is { Length: >= SucheModel.Mindestens }) {

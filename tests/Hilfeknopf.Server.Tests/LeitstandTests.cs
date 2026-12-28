@@ -158,7 +158,7 @@ public sealed class LeitstandTests : Webtest {
     [Fact]
     public async Task SucheFindetKundeNummerComputerUndMeldung() {
         var (_, id) = await Meldung("Drucker im Flur klemmt");
-        Dienst<Kunden>().KontaktSpeichern(1, "Frau Beispiel", "+49 (0)331 1234-56", null);
+        Dienst<Kunden>().StammdatenSpeichern(1, new Stammdaten(Dienst<Kunden>().Lesen(1)!.Name, "Frau Beispiel", "+49 (0)331 1234-56", null, null, null));
         await Angemeldet();
         async Task<string> Suchen(string suche) =>
             WebUtility.HtmlDecode(await (await Absenden(_browser, "/suche", "/suche", ("suche", suche))).Content.ReadAsStringAsync());

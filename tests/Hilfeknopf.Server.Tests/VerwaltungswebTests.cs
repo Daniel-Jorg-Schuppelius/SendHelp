@@ -70,7 +70,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
     public async Task KundenakteZeigtKontaktNotizenUndAuffaelligeComputer() {
         var (platz, id) = await Meldung(diagnose: Leistung);
         await Angemeldet();
-        await Absenden(_browser, "/kunden/1", "/kunden/1?handler=Kontakt", ("ansprechpartner", "Frau <b>"), ("telefon", "0331 1234"), ("notiz", "Server im Keller"));
+        await Absenden(_browser, "/kunden/1", "/kunden/1?handler=Kontakt", ("name", "Muster & Söhne"), ("ansprechpartner", "Frau <b>"), ("telefon", "0331 1234"), ("notiz", "Server im Keller"));
         await Absenden(_browser, "/kunden/1/einstellungen", "/kunden/1/einstellungen?handler=Alarm", ("ansage", "4711"), ("nachts", "true"));
         var roh = await _browser.GetStringAsync("/kunden/1");
         Assert.DoesNotContain("Frau <b>", roh, StringComparison.Ordinal);
@@ -122,7 +122,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         var gesperrt = await Absenden(_browser, einstellungen, einstellungen + "?handler=PcSperren", ("pc", "1"), ("sperren", "true"));
         Assert.EndsWith("#pcs", gesperrt.Headers.Location!.OriginalString, StringComparison.Ordinal);
         Assert.True(Assert.Single(_dienst.Zugaenge.Geraete(1)).Gesperrt);
-        Assert.Contains("Freigeben", await Text(einstellungen), StringComparison.Ordinal);
+        Assert.Contains("PC freigeben", await Text(einstellungen), StringComparison.Ordinal);
 
         const string seite = "/loeschen/pc/1";
         Assert.Equal(HttpStatusCode.OK, (await Absenden(_browser, seite, seite, ("name", "PC-LAGER (Muster)"), ("code", "000000"))).StatusCode);
@@ -198,7 +198,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         Assert.Equal(HttpStatusCode.NotFound, (await _browser.GetAsync("/zeiten.csv?monat=quatsch")).StatusCode);
 
         Assert.Contains("1:45 Std.", await Text("/zeiten"), StringComparison.Ordinal);
-        await Absenden(_browser, "/zeiten", "/zeiten?handler=Loeschen", ("id", "1"), ("monat", "2027-01"));
+        await Absenden(_browser, "/zeiten", "/zeit/1?handler=Loeschen");
         Assert.Contains("0:15 Std.", await Text("/zeiten?monat=2027-01"), StringComparison.Ordinal);
     }
 
@@ -441,5 +441,160 @@ public sealed partial class VerwaltungswebTests : Webtest {
         var seite = await _browser.GetStringAsync("/auswertung");
         Assert.Contains("aria-label=\"Meldungen je Kalenderwoche.", seite, StringComparison.Ordinal);
         Assert.DoesNotContain("style=", seite, StringComparison.Ordinal); // Die Sicherheitsregeln der Seite ließen es nicht zu.
+    }
+
+    [Fact]
+    public async Task StammdatenUndAnsprechpartnerLassenSichAendern() {
+        await Meldung();
+        _dienst.Zugaenge.KundeAnlegen("Anderer");
+        await Angemeldet();
+        const string seite = "/kunden/1", kontakt = "/kunden/1?handler=Kontakt", person = "/kunden/1?handler=Person";
+        // Abgewiesenes bleibt im Formular stehen, gespeichert ist davon nichts.
+        foreach (var (name, mail, fehler) in new[] { ("", "", "Bitte einen Namen"), ("Anderer", "", "gibt es schon"), ("Neu", "keine Adresse", "E-Mail-Adresse stimmt nicht") }) {
+            var text = await Gesendet(seite, kontakt, ("name", name), ("mail", mail), ("anschrift", "Getippte Straße 1"));
+            Assert.Contains(fehler, text, StringComparison.Ordinal);
+            Assert.Contains("Getippte Straße 1", text, StringComparison.Ordinal);
+        }
+        Assert.Equal(("Muster & Söhne", null), (Dienst<Kunden>().Lesen(1)!.Name, Dienst<Kunden>().Lesen(1)!.Anschrift));
+
+        await Absenden(_browser, seite, kontakt, ("name", " Muster GmbH "), ("mail", "buero@example.org"), ("anschrift", "Hauptstraße 1\n14467 Potsdam"));
+        await Absenden(_browser, seite, person, ("name", "Frau <i>Weber"), ("aufgabe", "Pflegedienstleitung"), ("telefon", "0331 987654"), ("mail", "weber@example.org"));
+        var roh = await _browser.GetStringAsync(seite);
+        Assert.DoesNotContain("<i>Weber", roh, StringComparison.Ordinal);
+        foreach (var teil in new[] { "Muster GmbH", "mailto:buero@example.org", "14467 Potsdam", "Pflegedienstleitung", "tel:0331987654", "mailto:weber@example.org" }) {
+            Assert.Contains(teil, roh, StringComparison.Ordinal);
+        }
+        // Offene Meldungen laufen unter dem neuen Namen weiter.
+        Assert.Equal("Muster GmbH", Assert.Single(Dienst<Meldungen>().Liste(nurOffene: true)).Meldung.Kunde);
+        foreach (var suche in new[] { "weber", "+49 331 987654", "potsdam" }) {
+            Assert.Equal(1, Assert.Single(Dienst<Kunden>().Suchen(suche, 5)).Id);
+        }
+
+        Assert.Contains("role=\"alert\"", await Gesendet(seite, person, ("person", "1"), ("name", "")), StringComparison.Ordinal);
+        // Über einen anderen Kunden kommt niemand an diese Person.
+        Assert.Contains("gibt es nicht mehr", await Gesendet("/kunden/2", "/kunden/2?handler=Person", ("person", "1"), ("name", "Fremd")), StringComparison.Ordinal);
+        await Absenden(_browser, "/kunden/2", "/kunden/2?handler=PersonLoeschen", ("person", "1"));
+        Assert.Equal("Frau <i>Weber", Assert.Single(Dienst<Kunden>().Personen(1)).Name);
+        await Absenden(_browser, seite, "/kunden/1?handler=PersonLoeschen", ("person", "1"));
+        Assert.Empty(Dienst<Kunden>().Personen(1));
+
+        Dienst<Kunden>().PersonSpeichern(1, null, "Herr Alt", null, null, null);
+        _dienst.Zugaenge.KundeLoeschen("Muster GmbH");
+        Assert.Empty(Dienst<Kunden>().Personen(1));
+    }
+
+    [Fact]
+    public async Task ZeitenLassenSichAendernBisSieAbgerechnetSind() {
+        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Zugaenge.KundeAnlegen("Andere");
+        var zeiten = Dienst<Zeiten>();
+        zeiten.Eintragen(1, null, new DateOnly(2027, 1, 4), 30, "Drucker");
+        zeiten.Eintragen(1, null, new DateOnly(2026, 12, 30), 20, null);
+        zeiten.Eintragen(2, null, new DateOnly(2027, 1, 5), 15, null);
+        zeiten.Eintragen(1, null, new DateOnly(2025, 6, 1), 5, "Alt");
+        await Angemeldet();
+        const string seite = "/zeit/1";
+        foreach (var (minuten, tag) in new[] { ("0", "2027-01-04"), ("10", "2027-01-12"), ("10", "2025-06-01") }) {
+            Assert.Contains("role=\"alert\"", await Gesendet(seite, seite, ("minuten", minuten), ("tag", tag)), StringComparison.Ordinal);
+        }
+        var weiter = await Absenden(_browser, seite, seite, ("minuten", "45"), ("tag", "2027-01-05"), ("wofuer", "Scanner"), ("zurueck", "/zeiten?offen=true"));
+        Assert.Equal("/zeiten?offen=true", weiter.Headers.Location!.OriginalString);
+        Assert.Equal((45, new DateOnly(2027, 1, 5), "Scanner"), zeiten.Eintrag(1) is { } z ? (z.Minuten, z.Tag, z.Wofuer) : default);
+        // Der alte Tag darf bleiben, auch wenn man ihn neu nicht mehr eintragen könnte. Fremde Seiten sind kein Ziel.
+        var alt = await Absenden(_browser, "/zeit/4", "/zeit/4", ("minuten", "6"), ("tag", "2025-06-01"), ("zurueck", "https://boese.example"));
+        Assert.Equal("/zeiten?monat=2025-06", alt.Headers.Location!.OriginalString);
+
+        // Markiert wird genau, was gezeigt wurde. Was danach dazukam, bleibt offen.
+        zeiten.Eintragen(1, null, new DateOnly(2027, 1, 6), 10, "Später");
+        await Absenden(_browser, "/zeiten", "/zeiten?handler=Abrechnen", ("gruppe", "1,2"), ("id", "3"), ("monat", "2027-01"), ("offen", "false"));
+        Assert.Equal([3L, 4L, 5L], zeiten.NichtAbgerechnet().Select(e => e.Id).Order());
+        await Absenden(_browser, "/zeiten", "/zeiten?handler=Abrechnen", ("id", "3"), ("offen", "true"));
+        Assert.Equal([4L, 5L], zeiten.NichtAbgerechnet().Select(e => e.Id).Order());
+
+        // Ein Fehlklick auf den ganzen Kunden lässt sich ebenso auf einmal zurücknehmen.
+        await Absenden(_browser, "/zeiten", "/zeiten?handler=Abrechnen", ("wieder", "3"), ("monat", "2027-01"));
+        Assert.Equal([3L, 4L, 5L], zeiten.NichtAbgerechnet().Select(e => e.Id).Order());
+
+        await Gesendet(seite, seite, ("minuten", "1"), ("tag", "2027-01-05"));
+        await Gesendet(seite, seite + "?handler=Loeschen");
+        Assert.Equal(45, zeiten.Eintrag(1)!.Minuten);
+        Assert.False(zeiten.Loeschen(1));
+
+        var offen = await Text("/zeiten?offen=true&kunde=1");
+        Assert.Contains("Später", offen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Scanner", offen, StringComparison.Ordinal);
+        var csv = await _browser.GetStringAsync("/zeiten.csv?offen=true");
+        Assert.Contains("Später", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("Scanner", csv, StringComparison.Ordinal);
+        Assert.Contains("Nicht abgerechnet", await Text("/kunden/1"), StringComparison.Ordinal);
+
+        await Absenden(_browser, "/zeiten", seite + "?handler=Oeffnen");
+        Assert.Null(zeiten.Eintrag(1)!.AbgerechnetUm);
+        Assert.Equal(HttpStatusCode.NotFound, (await _browser.GetAsync("/zeit/99")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await Browser().GetAsync("/zeit/1")).StatusCode);
+    }
+
+    [Fact]
+    public async Task MeldungenLassenSichNachKundeDringlichkeitUndStandFiltern() {
+        var (platz, eins) = await Meldung("Drucker klemmt");
+        (await platz.Melden(_dienst.Meldung(Dringlichkeit.Arbeitsunfaehig, "Server steht"))).EnsureSuccessStatusCode();
+        var fremd = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Fremd"));
+        (await fremd.Melden(_dienst.Meldung(text: "Maus klemmt"))).EnsureSuccessStatusCode();
+        await Angemeldet();
+        await Absenden(_browser, $"/meldung/{eins}", $"/meldung/{eins}", ("status", "Erledigt"));
+        async Task Zeigt(string auswahl, params string[] texte) {
+            var seite = await Text("/meldungen" + auswahl);
+            foreach (var text in new[] { "Drucker klemmt", "Server steht", "Maus klemmt" }) {
+                Assert.Equal((auswahl, text, texte.Contains(text)), (auswahl, text, seite.Contains(text, StringComparison.Ordinal)));
+            }
+        }
+        await Zeigt("", "Server steht", "Maus klemmt");
+        await Zeigt("?status=Erledigt", "Drucker klemmt");
+        await Zeigt("?status=Angekommen&kunde=2", "Maus klemmt");
+        await Zeigt("?dringlichkeit=Arbeitsunfaehig", "Server steht");
+        await Zeigt("?alle=true&dringlichkeit=Stoert&kunde=1", "Drucker klemmt");
+        await Zeigt("?status=Rueckruf");
+        // Die Suche behält Kunde und Dringlichkeit.
+        var weiter = await Absenden(_browser, "/meldungen", "/meldungen", ("suche", "klemmt"), ("kunde", "2"), ("dringlichkeit", "Stoert"));
+        await Zeigt(weiter.Headers.Location!.OriginalString["/meldungen".Length..], "Maus klemmt");
+    }
+
+    [Fact]
+    public async Task ComputeruebersichtZeigtAuffaelligeUndStilleComputerAllerKunden() {
+        var (_, _) = await Meldung(diagnose: Leistung);
+        var code = _dienst.Zugaenge.KundeAnlegen("Anderer");
+        await _dienst.Arbeitsplatz(code, "PC-STILL");
+        _dienst.Uhr.Jetzt += TimeSpan.FromDays(Web.ComputerModel.StillTage) + TimeSpan.FromMinutes(1);
+        await _dienst.Arbeitsplatz(_dienst.Zugaenge.CodeAnlegen("Anderer"), "PC-NEU");
+        await Angemeldet();
+        var alle = await _browser.GetStringAsync("/computer");
+        foreach (var teil in new[] { "PC-07", "PC-STILL", "PC-NEU", "9 % frei", "anydesk:1234567890" }) {
+            Assert.Contains(teil, alle, StringComparison.Ordinal);
+        }
+        var auffaellig = await Text("/computer?art=auffaellig");
+        Assert.Contains("PC-07", auffaellig, StringComparison.Ordinal);
+        Assert.DoesNotContain("PC-STILL", auffaellig, StringComparison.Ordinal);
+        var still = await Text("/computer?art=still");
+        Assert.Contains("PC-STILL", still, StringComparison.Ordinal);
+        Assert.DoesNotContain("PC-NEU", still, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await Browser().GetAsync("/computer")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PcMitMehrerenBenutzernStehtNurEinmalDa() {
+        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
+        var geraet = _dienst.Zugaenge.GeraetAnmelden(code, "PC-LAGER").Schluessel;
+        _dienst.Zugaenge.RegistrierenAmGeraet(geraet, "PC-LAGER", "anna");
+        _dienst.Zugaenge.RegistrierenAmGeraet(geraet, "PC-LAGER", "bernd");
+        Assert.Equal("anna, bernd", Assert.Single(Dienst<Kunden>().Computeruebersicht()).Benutzer);
+        // Meldet sich nur der PC selbst, gilt er trotzdem als gesehen.
+        _dienst.Uhr.Jetzt += TimeSpan.FromDays(20);
+        Assert.True(_dienst.Zugaenge.GeraetMeldetSich(geraet));
+        Assert.Equal(_dienst.Uhr.Jetzt.UtcDateTime, Dienst<Kunden>().Computeruebersicht()[0].ZuletztUm);
+        await Angemeldet();
+        var seite = await Text("/kunden/1/einstellungen");
+        Assert.Equal(2, seite.Split("PC sperren").Length);
+        Assert.Contains("/loeschen/computer/1", seite, StringComparison.Ordinal);
+        Assert.Contains("/loeschen/computer/2", seite, StringComparison.Ordinal);
     }
 }
