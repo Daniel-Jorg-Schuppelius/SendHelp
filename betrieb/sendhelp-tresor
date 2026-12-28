@@ -15,7 +15,8 @@
 set -euo pipefail
 umask 077
 O=${SENDHELP_TRESOR:-/etc/sendhelp}     # Schlüsselhälfte und Einstellungen
-. "$O/tresor.conf"                          # DATEI, ZIEL, NAME, BESITZER, DIENST, nach dem Auslagern auch NFS
+. "$O/tresor.conf"                          # DATEI, ZIEL, NAME, BESITZER, DIENST, nach dem Auslagern auch NFS, wahlweise FERN
+FERN=${FERN:-sendhelp.key}                  # Name der Schlüsselhälfte auf der Synology
 HAELFTE=64
 SICHERUNG_TAGE=14
 NOT="$ZIEL/notschluessel"                    # nur für root lesbar, liegt im verschlüsselten Bereich
@@ -38,7 +39,7 @@ mit_nfs() { # <ro|rw> <Befehl...>  Der Ordner der Synology heißt darin $N
     return $e
 }
 
-lesen() { cat "$N/sendhelp.key"; }
+lesen() { cat "$N/$FERN"; }
 
 schluessel() { # Beide Hälften hintereinander auf die Standardausgabe, nie in eine Datei.
     local fern
@@ -89,7 +90,7 @@ einrichten() {
     chmod 700 "$ZIEL"
 }
 
-ablegen() { cat "$O/fern.key" >"$N/sendhelp.key" && sync "$N/sendhelp.key"; }
+ablegen() { cat "$O/fern.key" >"$N/$FERN" && sync "$N/$FERN"; }
 
 auslagern() {
     [ -s "$O/fern.key" ] || { meldung "Die Hälfte ist schon ausgelagert."; exit 1; }
@@ -154,8 +155,8 @@ ablegen_sicherung() {
 pruefsumme() { mit_gpg --passphrase-file "$NOT" --decrypt "$N/sicherung/$1.teil" | sha256sum | cut -d' ' -f1; }
 fertigstellen() { # Erst wenn die neue Sicherung geprüft ist, verschwinden die alten.
     mv "$N/sicherung/$1.teil" "$N/sicherung/$1" &&
-        find "$N/sicherung" -maxdepth 1 -type f \( -name 'sendhelp-*.tar.gpg' -mtime +$((SICHERUNG_TAGE - 1)) -o -name '*.teil' -mmin +120 \) -delete &&
-        echo "Gesichert: $1 ($(stat -c %s "$N/sicherung/$1") Bytes), vorhanden: $(find "$N/sicherung" -name 'sendhelp-*.tar.gpg' | wc -l)"
+        find "$N/sicherung" -maxdepth 1 -type f \( -name '*.tar.gpg' -mtime +$((SICHERUNG_TAGE - 1)) -o -name '*.teil' -mmin +120 \) -delete &&
+        echo "Gesichert: $1 ($(stat -c %s "$N/sicherung/$1") Bytes), vorhanden: $(find "$N/sicherung" -name '*.tar.gpg' | wc -l)"
 }
 
 sichern() {
@@ -193,11 +194,11 @@ P
 auflisten() { ls -l --time-style=long-iso "$N/sicherung" | awk 'NR > 1 {print $8, $5, "Bytes"}'; }
 sicherungen() { mit_nfs ro auflisten; }
 
-holen() { mit_gpg --passphrase-file "$NOT" --decrypt "$N/sicherung/$1" | tar -xO sendhelp.db >"$2"; }
+holen() { mit_gpg --passphrase-file "$NOT" --decrypt "$N/sicherung/$1" | tar -xO --wildcards '*.db' >"$2"; }
 
 wiederherstellen() {
     offen
-    [[ $1 =~ ^sendhelp-[0-9]{8}-[0-9]{6}\.tar\.gpg$ ]] || { meldung "Name wie bei: sendhelp-tresor sicherungen"; exit 1; }
+    [[ $1 =~ ^[a-z]+-[0-9]{8}-[0-9]{6}\.tar\.gpg$ ]] || { meldung "Name wie bei: sendhelp-tresor sicherungen"; exit 1; }
     not_gueltig || { meldung "Der Notschlüssel fehlt im Bereich."; exit 1; }
     local w db="$ZIEL/sendhelp.db"
     w=$(mktemp -d "$ZIEL/.sicherung.XXXXXX")
