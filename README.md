@@ -198,15 +198,28 @@ gpg -d hilfeknopf-<Datum>.tar.gpg | tar -x
 
 | Was | Wann |
 |---|---|
-| Bildschirmfoto | 7 Tage nach „erledigt“, spätestens 90 Tage nach dem Eingang |
+| Bildschirmfoto | sofort beim Erledigen, spätestens 90 Tage nach dem Eingang |
 | Diagnose | 30 Tage nach „erledigt“, spätestens 90 Tage nach dem Eingang |
 | Meldung mit Verlauf | 365 Tage nach dem letzten Statuswechsel, auch wenn sie noch offen ist |
+| Zugriffsprotokoll mit IP-Adressen | spätestens nach 30 Tagen, nie in den Sicherungen |
 | Arbeitsplatz (Rechner- und Benutzername) | 365 Tage nach der letzten Verbindung, sobald es keine Meldung mehr von ihm gibt |
 
 Der Dienst löscht stündlich und überschreibt das Gelöschte in der Datei. Die Fristen stehen unter `Loeschfristen` in
 den Einstellungen. Ein so gelöschter Arbeitsplatz meldet sich nicht selbst neu an: deinstallieren und mit neuem
 Kundencode installieren. Kunden verschwinden nur mit `kunde-loeschen`. In den
 Sicherungen bleibt Gelöschtes noch bis zu 14 Tage länger.
+
+### Zugriffsprotokoll
+
+Der Dienst schreibt jede Anfrage mit Zeit, IP-Adresse des Besuchers, Methode, Pfad und Ergebnis nach
+`daten/protokoll/zugriff-<Tag>.log`. Angaben nach dem Fragezeichen fehlen absichtlich. Hinter einem Proxy steht dort nur dann
+die echte Adresse, wenn er in `VertrauteProxys` eingetragen ist. Die Frist steht unter `Loeschfristen:Zugriff`. Ab 100 MB am
+Tag schreibt der Dienst nicht weiter und warnt im Journal.
+
+```bash
+grep -h ' 203.0.113.7 ' daten/protokoll/*.log                # Was hat diese Adresse gemacht?
+grep -hiE ' POST /anmelden (200|429)$' daten/protokoll/*.log   # Fehlgeschlagene Anmeldungen, bei Erfolg steht dort 302
+```
 
 ## Vor dem Betrieb
 

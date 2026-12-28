@@ -267,7 +267,7 @@ wird bei der Installation hinterlegt und kommt nie vom Server, damit niemand sie
 
 Technische Vorgaben:
 
-- Löschung: Screenshots 7 Tage nach „erledigt“, Diagnose nach 30 Tagen, Meldung ohne Diagnose nach 12 Monaten.
+- Löschung: Screenshots sofort beim Erledigen, Diagnose 30 Tage danach, Meldung ohne Diagnose nach 12 Monaten.
   Spätestens 90 Tage nach dem Eingang werden Screenshot und Diagnose gelöscht, auch bei offenen Meldungen. Eine
   offene Meldung verschwindet 12 Monate nach dem letzten Statuswechsel.
 - Ein Arbeitsplatz wird 12 Monate nach der letzten Verbindung gelöscht, wenn es keine Meldung mehr von ihm gibt.
@@ -280,6 +280,8 @@ Technische Vorgaben:
 - Die Deinstallation entfernt die Daten des Clients bei allen Benutzern des PCs.
 - Sicherungen werden nach 14 Tagen gelöscht; so lange bleibt Gelöschtes dort noch erhalten. Der Datenbereich auf dem
   Server und die Sicherungen sind verschlüsselt.
+- Der Dienst protokolliert je Anfrage Zeit, IP-Adresse, Methode, Pfad und Ergebnis, um Angriffe auch nachträglich zu
+  erkennen. Das Protokoll wird spätestens nach 30 Tagen gelöscht und liegt nicht in den Sicherungen.
 - Meldungstext und Diagnose stehen nie in Protokollen, Ansagen oder E-Mails.
 - Der Telefonanbieter überträgt bei einem Anruf den Namen des Kunden in der Ansage. Auf Wunsch wird
   stattdessen eine Kundennummer angesagt, bei Kanzleien ist das die Vorgabe.

@@ -14,7 +14,7 @@ public sealed class LoeschTests : IDisposable {
     private readonly HttpClient _empfaenger;
 
     public LoeschTests() {
-        _loeschung = new Loeschung(_dienst.Services.GetRequiredService<Datenbank>(), _dienst.Services.GetRequiredService<Loeschfristen>(),
+        _loeschung = new Loeschung(_dienst.Services.GetRequiredService<Datenbank>(), _dienst.Services.GetRequiredService<Loeschfristen>(), _dienst.Services.GetRequiredService<Zugriffsprotokoll>(),
             _dienst.Uhr, NullLogger<Loeschung>.Instance);
         _empfaenger = _dienst.Empfaenger();
     }
@@ -77,16 +77,45 @@ public sealed class LoeschTests : IDisposable {
         var id = await Melden(await Platz());
         Assert.False(Nach(60).Etwas); // Offen zählt noch keine Frist außer der für alte Bilder.
         (await _empfaenger.Setzen(id, MeldungsStatus.Erledigt)).EnsureSuccessStatusCode();
-        Assert.False(Nach(6.99).Etwas);
-        Assert.Equal(new Geloescht(1, 0, 0, 0), Nach(0.01));
-        Assert.Null(Meldungen.Bild(id));
-        Assert.False(Nach(22.99).Etwas);
+        Assert.Null(Meldungen.Bild(id)); // Ohne auf den stündlichen Lauf zu warten.
+        Assert.False(Nach(29.99).Etwas);
         Assert.Equal(new Geloescht(0, 1, 0, 0), Nach(0.01));
         Assert.Null(Meldungen.Einzelheiten(id)!.Diagnose);
         Assert.False(Nach(334.99).Etwas);
         // Der Arbeitsplatz hat sich seit der Meldung nicht mehr gezeigt und verschwindet mit ihr.
         Assert.Equal(new Geloescht(0, 0, 1, 0, 1), Nach(0.01));
         Assert.Null(Meldungen.Einzelheiten(id));
+    }
+
+    [Fact]
+    public async Task BildIstNachDemErledigenAuchAusDenDateienWeg() {
+        var platz = await Platz();
+        var id = await Melden(platz);
+        var andere = await Melden(platz);
+        const string spur = "BILDSPUR-IM-SCREENSHOT";
+        using (var db = _dienst.Services.GetRequiredService<Datenbank>().Oeffnen()) {
+            db.Ausfuehren("UPDATE screenshots SET daten = $daten WHERE meldung_id = $id", ("$daten", Encoding.UTF8.GetBytes(spur)), ("$id", id.ToString()));
+        }
+        (await _empfaenger.Setzen(id, MeldungsStatus.Gesehen)).EnsureSuccessStatusCode();
+        Assert.NotNull(Meldungen.Bild(id));
+        Assert.True(Steht(spur));
+        (await _empfaenger.Setzen(id, MeldungsStatus.Erledigt)).EnsureSuccessStatusCode();
+        Assert.False(Steht(spur));
+        Assert.NotNull(Meldungen.Bild(andere));
+
+        // Meldet der Kunde "besteht noch", bleibt es weg.
+        (await platz.PostAsync($"/api/v1/meldungen/{id}/wieder-oeffnen", null)).EnsureSuccessStatusCode();
+        Assert.False(Meldungen.Einzelheiten(id)!.Meldung.HatScreenshot);
+    }
+
+    [Fact]
+    public async Task AltesBildEinerErledigtenMeldungVerschwindetBeimNaechstenLauf() {
+        var id = await Melden(await Platz());
+        using (var db = _dienst.Services.GetRequiredService<Datenbank>().Oeffnen()) {
+            db.Ausfuehren("UPDATE meldungen SET status = 'Erledigt'"); // Wie von einer älteren Version hinterlassen.
+        }
+        Assert.Equal(new Geloescht(1, 0, 0, 0), Nach(0));
+        Assert.Null(Meldungen.Bild(id));
     }
 
     [Fact]
@@ -325,10 +354,12 @@ public sealed class LoeschTests : IDisposable {
         Assert.Null(Meldungen.Einzelheiten(id));
     }
 
-    [Fact]
-    public void FristNullStartetNicht() {
+    [Theory]
+    [InlineData("Meldung", "0")]
+    [InlineData("Zugriff", "1")]
+    public void ZuKurzeFristStartetNicht(string frist, string tage) {
         using var dienst = new Testdienst();
-        dienst.Einstellungen["Loeschfristen:Meldung"] = "0";
+        dienst.Einstellungen[$"Loeschfristen:{frist}"] = tage;
         Assert.ThrowsAny<Exception>(() => dienst.Services);
     }
 }

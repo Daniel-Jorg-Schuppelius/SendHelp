@@ -275,6 +275,9 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
         }
         var ergebnis = BetreuerMeldungZu(db, id);
         tx.Commit();
+        if (alt.HatScreenshot && !ergebnis.HatScreenshot) {
+            datenbank.WalLeeren(); // Sonst stünde das gelöschte Bild noch bis zu einer Stunde in der Begleitdatei.
+        }
         return ergebnis;
     }
 
@@ -326,6 +329,10 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
             ("$rueckruf", rueckrufUm?.Millisekunden()), ("$hinweis", string.IsNullOrWhiteSpace(hinweis) ? null : hinweis.Trim()),
             ("$stand", NaechsterStand(db)));
         VerlaufSchreiben(db, id, status, per);
+        // Das Bild hilft nur beim Beheben. Danach braucht es niemand mehr.
+        if (status == MeldungsStatus.Erledigt) {
+            db.Ausfuehren("DELETE FROM screenshots WHERE meldung_id = $id", ("$id", id));
+        }
         // Am Telefon hört der Betreuer nur, dass es etwas gibt.
         if (per == Weg.Pc) {
             AntwortenGelesen(db, id);

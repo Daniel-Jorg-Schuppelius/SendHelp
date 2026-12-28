@@ -2,10 +2,8 @@ using Microsoft.Data.Sqlite;
 
 namespace Hilfeknopf.Server;
 
-/// <summary>Alle Fristen in Tagen. Bild und Diagnose zählen ab "erledigt", ihr Höchstalter ab dem Eingang.</summary>
+/// <summary>Alle Fristen in Tagen. Die Diagnose zählt ab "erledigt", das Höchstalter ab dem Eingang. Das Bild verschwindet schon beim Erledigen.</summary>
 public sealed class Loeschfristen {
-    public int Bild { get; set; } = 7;
-
     /// <summary>Ab dem Eingang und auch bei offenen Meldungen, falls jemand das Erledigen vergisst.</summary>
     public int BildHoechstens { get; set; } = 90;
     public int Diagnose { get; set; } = 30;
@@ -23,7 +21,10 @@ public sealed class Loeschfristen {
     /// <summary>Termine, ab ihrem Beginn.</summary>
     public int Termin { get; set; } = 365;
 
-    public string? Fehler() => Zeit < 1 || Termin < 1 || Bild < 1 || Diagnose < 1 || Meldung < 1 || BildHoechstens < 1 || DiagnoseHoechstens < 1 || Arbeitsplatz < 1
+    /// <summary>Zugriffsprotokoll mit den Adressen der Besucher. Mindestens zwei, denn der laufende Tag muss bleiben.</summary>
+    public int Zugriff { get; set; } = 30;
+
+    public string? Fehler() => Zugriff < 2 ? "Das Zugriffsprotokoll braucht mindestens zwei Tage." : Zeit < 1 || Termin < 1 || Diagnose < 1 || Meldung < 1 || BildHoechstens < 1 || DiagnoseHoechstens < 1 || Arbeitsplatz < 1
         ? "Löschfristen müssen mindestens einen Tag betragen." : null;
 }
 
@@ -32,13 +33,19 @@ public sealed record Geloescht(int Bilder, int Diagnosen, int Meldungen, int Sit
 }
 
 /// <summary>Löscht stündlich, was seine Frist überschritten hat, und zwar auch aus den freien Seiten der Datei.</summary>
-public sealed class Loeschung(Datenbank datenbank, Loeschfristen fristen, TimeProvider uhr, ILogger<Loeschung> log) : BackgroundService {
+public sealed class Loeschung(Datenbank datenbank, Loeschfristen fristen, Zugriffsprotokoll zugriffe, TimeProvider uhr, ILogger<Loeschung> log) : BackgroundService {
     /// <summary>Tage. Länger läuft kein Empfänger ohne einen einzigen Abruf, und ein neu gestarteter fängt von vorn an.</summary>
     private const int EntferntMerken = 30;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         using var takt = new PeriodicTimer(TimeSpan.FromHours(1));
         do {
+            // Für sich, damit ein Fehler in der Datenbank die Adressen nicht über ihre Frist hinaus liegen lässt.
+            try {
+                zugriffe.Aufraeumen();
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                log.LogError(e, "Alte Zugriffsprotokolle ließen sich nicht löschen, neuer Versuch in einer Stunde");
+            }
             try {
                 if (Loeschen() is { Etwas: true } g) {
                     log.LogInformation("Fristen abgelaufen, gelöscht: {Bilder} Bilder, {Diagnosen} Diagnosen, {Meldungen} Meldungen, {Sitzungen} Sitzungen, {Arbeitsplaetze} Arbeitsplätze, {Zeiten} Zeiten, {Termine} Termine, {Geraete} PCs",
@@ -69,10 +76,11 @@ public sealed class Loeschung(Datenbank datenbank, Loeschfristen fristen, TimePr
                 WHERE meldungen.id = nr.id
                 """, Vor("$bild", fristen.BildHoechstens), Vor("$diagnose", fristen.DiagnoseHoechstens));
             db.Ausfuehren("UPDATE zaehler SET stand = MAX(stand, COALESCE((SELECT MAX(stand) FROM meldungen), 0))");
-            var bilder = db.Ausfuehren($"""
+            // Erledigte haben ihr Bild schon verloren. Hier geht es um Bestände aus Versionen, die es noch sieben Tage aufhoben.
+            var bilder = db.Ausfuehren("""
                 DELETE FROM screenshots WHERE meldung_id IN
-                    (SELECT id FROM meldungen WHERE {erledigtVor} $bild OR eingegangen_um <= $hoechstens)
-                """, Vor("$bild", fristen.Bild), Vor("$hoechstens", fristen.BildHoechstens));
+                    (SELECT id FROM meldungen WHERE status = 'Erledigt' OR eingegangen_um <= $hoechstens)
+                """, Vor("$hoechstens", fristen.BildHoechstens));
             var diagnosen = db.Ausfuehren($"""
                 UPDATE meldungen SET diagnose = NULL WHERE diagnose IS NOT NULL AND ({erledigtVor} $diagnose OR eingegangen_um <= $hoechstens)
                 """, Vor("$diagnose", fristen.Diagnose), Vor("$hoechstens", fristen.DiagnoseHoechstens));

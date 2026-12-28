@@ -54,6 +54,8 @@ if (fristen.Fehler() is { } falsch) {
     throw new InvalidOperationException(falsch); // Lieber nicht starten, als alles sofort oder nie zu löschen.
 }
 builder.Services.AddSingleton(fristen);
+builder.Services.AddSingleton(dienste => new Zugriffsprotokoll(Path.Combine(Path.GetDirectoryName(datenbankpfad)!, "protokoll"),
+    fristen, dienste.GetRequiredService<TimeProvider>(), dienste.GetRequiredService<ILogger<Zugriffsprotokoll>>()));
 builder.Services.AddHostedService<Loeschung>();
 
 builder.Services.AddRateLimiter(o => {
@@ -115,6 +117,7 @@ foreach (var proxy in proxys) {
     weitergeleitet.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
 }
 app.UseForwardedHeaders(weitergeleitet);
+app.Use(app.Services.GetRequiredService<Zugriffsprotokoll>().Mitschreiben);
 app.Use(Ansicht.NurVerschluesselt);
 app.UseWhen(http => http.Request.Path.StartsWithSegments("/api"), api => api.Use(Endpunkte.FehlerBeantworten));
 app.UseWhen(http => !http.Request.Path.StartsWithSegments("/api"), web => web.Use(Ansicht.KoepfeSetzen));
