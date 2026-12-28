@@ -50,10 +50,11 @@ public sealed partial class Telefon(Anrufeinstellungen einstellungen, ILogger<Te
         var ordner = Directory.CreateTempSubdirectory("sendhelp-anruf-").FullName;
         try {
             string Datei(string name) => Path.Combine(ordner, name);
-            await Task.WhenAll(
-                Ansage.Erzeugen(ansage, Datei("ansage.wav"), 3, 6, abbruch),
-                Ansage.Erzeugen("Danke. Der Kunde sieht: gesehen.", Datei("gesehen.wav"), 1, 1, abbruch),
-                Ansage.Erzeugen("Danke. Der Kunde sieht: Rückruf in zehn Minuten.", Datei("rueckruf.wav"), 1, 1, abbruch));
+            await Ansage.Erzeugen([
+                new Satz(ansage, Datei("ansage.wav"), 3, 6),
+                new Satz("Danke. Der Kunde sieht: gesehen.", Datei("gesehen.wav"), 1, 1),
+                new Satz("Danke. Der Kunde sieht: Rückruf in zehn Minuten.", Datei("rueckruf.wav"), 1, 1),
+            ], einstellungen, log, abbruch);
             await File.WriteAllTextAsync(Datei("config"), $"""
                 sip_listen 0.0.0.0:0
                 call_max_calls 1

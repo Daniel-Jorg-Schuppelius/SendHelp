@@ -358,6 +358,47 @@ public sealed class AlarmTests : IDisposable {
         Assert.InRange(Spitze(neu, 71, 79), 9900, 10100);
         // Was das Telefonnetz nicht überträgt, darf nicht als falscher Ton zurückkommen.
         Assert.InRange(Spitze(Ansage.MitPausen(Wav(16000, 6000), 1, 1), 11, 19), 0, 20);
-        Assert.Throws<InvalidDataException>(() => Ansage.MitPausen(Wav(22050, 1000), 1, 1));
+        Assert.Throws<InvalidDataException>(() => Ansage.MitPausen(Wav(11025, 1000), 1, 1));
+    }
+
+    [Fact]
+    public void AnsageRechnetAuchDieRateVonPiperUm() {
+        var neu = Ansage.MitPausen(Wav(22050, 1000), 1, 1);
+        Assert.Equal((8000, 44 + 16000 * 3), (BinaryPrimitives.ReadInt32LittleEndian(neu.AsSpan(24)), neu.Length));
+        Assert.InRange(Spitze(neu, 11, 19), 9900, 10100);
+        // Tausend Hertz bleiben tausend Hertz: Nach jeder Periode von acht Proben steht derselbe Wert.
+        for (var i = 8800; i < 15200; i++) {
+            Assert.InRange(BinaryPrimitives.ReadInt16LittleEndian(neu.AsSpan(44 + 2 * i)) - BinaryPrimitives.ReadInt16LittleEndian(neu.AsSpan(44 + 2 * (i + 8))), -30, 30);
+        }
+        foreach (var hertz in new[] { 5000, 7000, 9000 }) {
+            Assert.InRange(Spitze(Ansage.MitPausen(Wav(22050, hertz), 1, 1), 11, 19), 0, 20);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/gibt/es/nicht/piper")]
+    [InlineData("dotnet")] // Startet, versteht die Angaben nicht und endet mit einem Fehler.
+    public async Task OhneBrauchbaresPiperSprichtDieErsatzstimme(string piper) {
+        var ordner = Directory.CreateTempSubdirectory("sendhelp-test-").FullName;
+        try {
+            Satz[] saetze = [new("Eins", Path.Combine(ordner, "a.wav"), 1, 1), new("Zwei", Path.Combine(ordner, "b.wav"), 1, 1)];
+            await Ansage.Erzeugen(saetze, new Anrufeinstellungen { Piper = piper, Stimme = "x.onnx" }, NullLogger.Instance, CancellationToken.None,
+                (s, abbruch) => File.WriteAllBytesAsync(s.Roh, Wav(16000, 1000), abbruch));
+            Assert.All(saetze, s => Assert.Equal(44 + 16000 * 3, new FileInfo(s.Ziel).Length));
+        } finally {
+            Directory.Delete(ordner, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task EinAbbruchBeimSprechenLoestKeineErsatzstimmeAus() {
+        var ersatz = false;
+        await Assert.ThrowsAnyAsync<Exception>(() => Ansage.Erzeugen([new("Eins", Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), 1, 1)],
+            new Anrufeinstellungen { Piper = "/gibt/es/nicht/piper" }, NullLogger.Instance, new CancellationToken(true), (_, _) => {
+                ersatz = true;
+                return Task.CompletedTask;
+            }));
+        Assert.False(ersatz);
     }
 }

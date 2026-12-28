@@ -41,7 +41,7 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.13.3` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.13.4` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |
@@ -183,6 +183,11 @@ Dringendes nur eine E-Mail, außer nach `kunde-nachts <Name> ja`.
 
 Gebraucht werden zwei Pakete aus Debian: `baresip-core` und `libttspico-utils` (aus `non-free`). Die Werte stehen in
 `einstellungen.env`. Ohne sie bleibt der Teil aus.
+
+Natürlicher klingt die Ansage mit [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL 3), das ebenfalls nur auf dem Server läuft. `Anruf__Piper`
+nennt das Programm, `Anruf__Stimme` die Stimme, etwa `de_DE-thorsten-medium.onnx` aus den
+[Piper-Stimmen](https://huggingface.co/rhasspy/piper-voices). Scheitert Piper oder braucht es länger als 15 Sekunden, spricht pico2wave. SendHelp startet Piper mit
+`ORT_DISABLE_TELEMETRY=1`, weil die Bibliothek onnxruntime sonst Nutzungsdaten an Microsoft meldet. Wer Piper von Hand startet, setzt das selbst.
 
 ```bash
 verwalten testanruf                    # ruft sofort an und zeigt das Ergebnis

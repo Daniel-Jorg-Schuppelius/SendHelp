@@ -134,7 +134,7 @@ GetHelp   --HTTPS-->  Dienst + Datenbank  <----HTTPS-----------  Empfänger am P
 | Datenbank | SQLite | Reicht für diese Menge, die Sicherung ist eine Datei |
 | Empfänger | Eigenes kleines Windows-Programm, gemeinsame Oberfläche mit dem Client | Kunden erhalten keine Betreuer-Funktionen |
 | Anruf | baresip auf dem Server, läuft nur während eines Anrufs | Paket aus Debian 13, das Asterisk nicht mehr enthält; kein Steueranschluss, den andere Webs auf dem Server erreichen |
-| Ansage | Vor jedem Anruf auf dem Server gesprochen (pico2wave) | Kein Sprachdienst im Internet, kein Warten beim Anruf |
+| Ansage | Vor jedem Anruf auf dem Server gesprochen (Piper, ersatzweise pico2wave) | Kein Sprachdienst im Internet, kein Warten beim Anruf |
 | Abfrage durch den Client | alle 10 Sekunden, nur solange eine Meldung offen ist | Geht durch jede Firewall, keine Dauerverbindung |
 | Abfrage durch den Empfänger | alle 5 Sekunden, gilt nach 30 Sekunden Stille als getrennt | Der Server weiß, ob er sofort anrufen muss |
 

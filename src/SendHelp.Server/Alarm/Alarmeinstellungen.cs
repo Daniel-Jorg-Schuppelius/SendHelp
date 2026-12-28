@@ -9,6 +9,12 @@ public sealed partial class Anrufeinstellungen {
     public string Kennwort { get; set; } = "";
     public string Nummer { get; set; } = "";
 
+    /// <summary>Pfad von Piper. Leer spricht pico2wave, das auch einspringt, wenn Piper scheitert.</summary>
+    public string Piper { get; set; } = "";
+
+    /// <summary>Pfad der Stimme für Piper, eine Datei auf .onnx. Daneben liegt die gleichnamige auf .onnx.json.</summary>
+    public string Stimme { get; set; } = "";
+
     /// <summary>Wöchentlicher Testanruf in Ortszeit des Betreuers. Leer schaltet ihn ab.</summary>
     public DayOfWeek? Testtag { get; set; }
     public TimeOnly Testzeit { get; set; } = new(9, 30);

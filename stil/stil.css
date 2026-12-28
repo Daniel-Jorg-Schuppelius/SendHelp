@@ -413,13 +413,14 @@
     .dienste span { @apply ml-auto text-right text-leise; }
     .dienste span.fehler { @apply text-rot; }
 
-    /* ---- Leitstand: jede Spalte rollt für sich ---- */
-    main.leitstand { @apply grid h-[calc(100dvh-4rem)] max-w-none grid-cols-[23rem_minmax(0,1fr)] p-0 max-xl:grid-cols-[18rem_minmax(0,1fr)]; }
+    /* ---- Leitstand: Karten wie überall, nur füllen sie die Höhe, und jede rollt für sich ---- */
+    main.leitstand { @apply grid h-[calc(100dvh-4rem)] max-w-none grid-cols-[23rem_minmax(0,1fr)] gap-4 p-4 max-xl:grid-cols-[18rem_minmax(0,1fr)] 2xl:gap-5 2xl:p-6; }
     /* Das breite Menü nimmt der Liste etwas ab, nicht dem Chat. */
     @media (80rem <= width < 100rem) {
         .mit-leiste:not(.enge-leiste) main.leitstand { @apply grid-cols-[18rem_minmax(0,1fr)]; }
     }
-    .leitstand .spalte { @apply overflow-y-auto border-r border-linie bg-flaeche; }
+    .leitstand .spalte { @apply overflow-y-auto; }
+    .leitstand .spalte, .meldungskopf, .platz, #einzeln.leerer-platz { @apply rounded-xl bg-flaeche shadow-xs ring-1 ring-linie; }
     .spalte, .blatt, .umfeld, #nachrichten { scrollbar-width: thin; }
     .spaltenkopf { @apply sticky top-0 z-10 border-b border-linie bg-flaeche px-4 pt-4 pb-3; }
     .spaltenkopf h1 { @apply mb-3 text-xl/7; }
@@ -439,8 +440,8 @@
     .kopfzeile b { @apply truncate; }
     .kopfzeile .zeit { @apply flex-none; }
 
-    #einzeln { @apply grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_20rem] grid-rows-[auto_minmax(0,1fr)] overflow-hidden 3xl:grid-cols-[minmax(0,1fr)_24rem]; }
-    .meldungskopf { @apply col-span-full border-b border-linie bg-flaeche px-4 pt-5 sm:px-6; }
+    #einzeln { @apply grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_20rem] grid-rows-[auto_minmax(0,1fr)] gap-4 2xl:gap-5 3xl:grid-cols-[minmax(0,1fr)_24rem]; }
+    .meldungskopf { @apply col-span-full px-4 pt-5 sm:px-6; }
     .aktenkopf { @apply -mx-4 -mt-6 mb-6 border-b border-linie bg-flaeche px-4 pt-5 sm:-mx-6 sm:px-6; }
     .titelzeile { @apply flex flex-wrap items-start gap-4; }
     .titel { @apply min-w-0 flex-[1_1_24rem]; }
@@ -465,7 +466,8 @@
 
     /* Welches Blatt vorn liegt, steht an der Meldung. So wechselt es ohne neues Laden, und ohne Skript mit. */
     .platz { @apply relative min-h-0 min-w-0; }
-    .blatt { @apply hidden h-full overflow-y-auto px-4 py-6 sm:px-6; }
+    .blatt { @apply hidden h-full overflow-y-auto rounded-xl px-4 py-6 sm:px-6; }
+    .blatt .karte { @apply shadow-none; }
     [data-reiter=chat] > .platz > [data-blatt=chat], [data-reiter=verlauf] > .platz > [data-blatt=verlauf], [data-reiter=computer] > .platz > [data-blatt=computer],
     [data-reiter=kunde] > .platz > [data-blatt=kunde], [data-reiter=foto] > .platz > [data-blatt=foto], [data-reiter=ueberblick] > .platz > .blatt:first-child { @apply block; }
     .blatt h2 { @apply mt-0 mb-3; }
@@ -518,7 +520,8 @@
     .leerer-platz svg { @apply size-12 fill-none stroke-leise stroke-1; }
 
     /* Rechts: Angaben zum Nachschlagen */
-    .umfeld { @apply grid content-start gap-4 overflow-y-auto border-l border-linie bg-grund p-5; }
+    /* Der Rand von einem Punkt lässt den Linien der Karten Platz, sonst schnitte das Rollen sie ab. */
+    .umfeld { @apply -m-px grid content-start gap-4 overflow-y-auto p-px; }
     .umfeld .karte { @apply p-4; }
     .umfeld h2 { @apply mt-0 mb-3 flex items-baseline justify-between text-sm/6; }
     .umfeld h2 b { @apply text-xs/5 text-leise; }
@@ -588,13 +591,15 @@
 
     /* ---- Weniger Platz: Was rechts stand, bekommt einen eigenen Reiter ---- */
     @media (width >= 80rem) {
+        /* Der Rollbalken steht im Außenrand, damit die Karten mit dem Kopf darüber abschließen. */
+        .umfeld { scrollbar-gutter: stable; margin-right: -11px; }
         .blattreiter a[data-reiter=ueberblick] { @apply hidden; }
         #einzeln[data-reiter=ueberblick] .blattreiter a:first-child { @apply border-voll text-akzent; }
     }
     @media (width < 80rem) {
         #einzeln { @apply grid-cols-1; }
         .umfeld { @apply hidden; }
-        #einzeln[data-reiter=ueberblick] > .umfeld { @apply grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start border-l-0; }
+        #einzeln[data-reiter=ueberblick] > .umfeld { @apply grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start; }
         #einzeln[data-reiter=ueberblick] > .platz { @apply hidden; }
         .aktenkopf .werkzeuge { @apply w-full; }
     }
@@ -627,13 +632,12 @@
         .aufgaben > li > div { @apply flex-[1_1_60%]; }
         .aufgaben > li > .knopf, .aufgaben form { @apply ml-14; }
         .aufgaben p.text { @apply line-clamp-2; }
-        main.leitstand { @apply block h-auto; }
+        main.leitstand { @apply block h-auto p-3; }
         main.leitstand:has(#einzeln.start) .postfach a[aria-current] { @apply bg-transparent before:hidden; }
         main.leitstand:has(#einzeln.start) .postfach a[aria-current] .kuerzel { @apply bg-gewaehlt; }
-        .leitstand .spalte { @apply border-r-0; }
         .spaltenkopf { @apply static; }
         main.leitstand:has(#einzeln:not(.start)) .spalte, #einzeln.start:not(.leerer-platz) { @apply hidden; }
-        #einzeln:not(.leerer-platz) { @apply block overflow-visible; }
+        #einzeln:not(.leerer-platz) { @apply grid grid-cols-1 grid-rows-none gap-3; }
         .blatt { @apply h-auto overflow-visible; }
         #nachrichten { @apply overflow-visible; }
         div.eingabe { @apply sticky bottom-3 z-10 bg-flaeche shadow-lg; }
