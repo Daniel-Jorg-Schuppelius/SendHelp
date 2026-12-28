@@ -24,7 +24,7 @@ internal sealed class EinrichtenFenster : FuturisticForm {
         Ui.Label(this, "Schlüssel des Empfängers", 22, 152);
         _schluessel = Ui.TextBox(this, 24, 172, 472);
         _schluessel.UseSystemPasswordChar = true;
-        Ui.Label(this, "Den Schlüssel zeigt der Server bei „sendhelp-server empfaenger-anlegen <Name>“.", 22, 210, 476, subtle: true);
+        Ui.Label(this, "Den Schlüssel bekommst du auf der Webseite unter „Verwaltung“.", 22, 210, 476, subtle: true);
         _fehler = Ui.Label(this, "", 22, 236, 476);
         _verbinden = Ui.Button(this, "Verbinden", 120, ButtonKind.Primary);
         _verbinden.Location = new Point(256, 274);

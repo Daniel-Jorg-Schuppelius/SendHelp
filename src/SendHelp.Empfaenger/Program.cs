@@ -33,6 +33,7 @@ internal static class Program {
         var autostart = Autostart.Dieses(probe: testordner is not null);
         try {
             autostart.Nachziehen();
+            Installation.VersionNachtragen(Autostart.Wurzel(probe: testordner is not null), Environment.ProcessPath!, Programmupdate.Laufende.ToString(3));
         } catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException) {
             // Vom Administrator gesperrt: Meldungen empfangen geht trotzdem.
         }

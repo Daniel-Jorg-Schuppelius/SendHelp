@@ -15,7 +15,7 @@ on:
       version:
         description: Versionsnummer für den Probelauf
         required: true
-        default: 0.15.0
+        default: 0.15.1
 
 permissions:
   contents: write
@@ -85,5 +85,6 @@ jobs:
           name: SendHelp-${{ steps.version.outputs.version }}
           path: |
             ausgabe/SendHelp.exe
+            ausgabe/SendHelp-Setup-${{ steps.version.outputs.version }}.exe
             ausgabe/sendhelp-server-${{ steps.version.outputs.version }}-linux-x64.tar.gz
           if-no-files-found: error

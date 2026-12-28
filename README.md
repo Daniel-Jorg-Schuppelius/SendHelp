@@ -14,6 +14,7 @@ ruft der Dienst an. Wie alles zusammenhängt, steht im [Konzept](KONZEPT.md).
 | `src/SendHelp.Empfaenger` | Empfänger im Infobereich, am PC des Betreuers |
 | `src/SendHelp.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
 | `src/SendHelp.Vertrag` | Datenklassen der Schnittstelle, auch für Client und Empfänger |
+| `installer` | Setup für den Empfänger |
 | `betrieb` | systemd-Dienst, Einstellungen und Apache-Zeilen für den Server |
 | `tests` | Dienst, Webübersicht und Empfänger |
 
@@ -41,15 +42,16 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.15.0` testet und baut auf GitHub und legt einen Entwurf für das Release an, mit dem Paket für den Server. Das Tag bestimmt
+Ein Tag wie `v0.15.1` testet und baut auf GitHub und legt einen Entwurf für das Release an, mit dem Paket für den Server. Das Tag bestimmt
 die Version. Schlägt ein Test fehl, entsteht kein Entwurf. Danach fehlt nur noch die signierte Datei vom eigenen PC:
 
 1. `./bauen.ps1` ausführen.
-2. Den Entwurf auf GitHub bearbeiten, `ausgabe/SendHelp.exe` dazulegen und veröffentlichen.
+2. Den Entwurf auf GitHub bearbeiten, `SendHelp-Setup-<Version>.exe` und `SendHelp.exe` aus `ausgabe` dazulegen und veröffentlichen.
 
 | Datei | Inhalt |
 |---|---|
-| `SendHelp.exe` | Programm für den Betreuer, ohne Installation |
+| `SendHelp-Setup-<Version>.exe` | Installer für den PC des Betreuers |
+| `SendHelp.exe` | Dasselbe Programm einzeln. Daraus aktualisieren sich installierte SendHelp, es läuft auch ohne Installation |
 | `sendhelp-server-<Version>-linux-x64.tar.gz` | Dienst für den Linux-Server |
 
 Der Signaturschlüssel liegt absichtlich nicht bei GitHub. SendHelp und GetHelp nehmen nur Updates an, die mit demselben Schlüssel signiert
@@ -144,8 +146,11 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 
 ## Empfänger einrichten
 
-`SendHelp.exe` starten und die Adresse des Servers sowie den Schlüssel aus `empfaenger-anlegen`
-eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
+`SendHelp-Setup-<Version>.exe` installiert nach `%LOCALAPPDATA%\Programs\SendHelp`, nur für den angemeldeten Benutzer und ohne
+Administratorrechte. Ein laufendes SendHelp beendet es vorher, auch eines aus einem anderen Ordner.
+
+Den Schlüssel gibt es auf der Webseite unter „Verwaltung“ bei „Empfänger einrichten“ oder mit `empfaenger-anlegen`. Er wird nur einmal
+angezeigt. Beim ersten Start fragt SendHelp danach und nach der Adresse des Servers. Beides liegt dann über DPAPI verschlüsselt im Benutzerprofil.
 
 - „Kann nicht arbeiten“ holt das Fenster nach vorn und klingelt, bis jemand antwortet.
 - „Stört“ zeigt einen Hinweis mit kurzem Ton und erinnert einmal nach einer Stunde.
@@ -157,10 +162,11 @@ eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
   und wer gerade schreibt, wird auch von einer dringenden Meldung nicht weggeholt.
 - „Computer“ zeigt alle technischen Angaben und das Bildschirmfoto. Hat der Kunde keine mitgeschickt, stammen sie aus seiner letzten
   früheren Meldung, erkennbar am Stand.
-- „Mit Windows starten“ steht im Menü des Symbols (Rechtsklick) und gilt für den angemeldeten Benutzer. Es startet die Datei, die zuletzt
-  lief: Nach einer neuen Version genügt es, sie einmal von Hand zu starten.
+- „Mit Windows starten“ steht im Menü des Symbols (Rechtsklick) und gilt für den angemeldeten Benutzer. Das Setup schaltet es auf Wunsch
+  gleich ein und trägt dabei die installierte Datei ein, auch wenn vorher eine andere eingetragen war.
 - Neue Versionen sucht SendHelp beim Start und einmal am Tag auf GitHub. Eingespielt wird erst nach einem Klick auf „Update auf …
-  einspielen“ im Menü des Symbols. Die Datei behält ihren Ort und ihren Namen, auch wenn der Ordner nach einer älteren Version heißt.
+  einspielen“ im Menü des Symbols. Ein neues Setup ist dafür nicht nötig.
+- Beim Deinstallieren bleibt die Verbindung zum Server gespeichert, außer man lässt sie auf Nachfrage mit löschen.
 - Der Empfänger braucht auf dem Server mindestens Version 0.9.0.
 
 Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.

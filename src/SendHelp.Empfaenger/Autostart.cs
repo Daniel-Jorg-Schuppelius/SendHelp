@@ -11,7 +11,9 @@ internal sealed class Autostart(string wurzel, string programm) {
 
     /// <param name="probe">Zum Ausprobieren ein eigener Zweig, den Windows nicht auswertet.</param>
     public static Autostart Dieses(bool probe) => new(
-        probe ? @"Software\SendHelp.Test" : @"Software\Microsoft\Windows\CurrentVersion", Environment.ProcessPath!);
+        Wurzel(probe), Environment.ProcessPath!);
+
+    public static string Wurzel(bool probe) => probe ? @"Software\SendHelp.Test" : @"Software\Microsoft\Windows\CurrentVersion";
 
     private string Befehl => $"\"{programm}\"";
 
@@ -36,10 +38,11 @@ internal sealed class Autostart(string wurzel, string programm) {
         freigabe?.DeleteValue(Name, throwOnMissingValue: false);
     }
 
-    /// <summary>Ohne Installation liegt jede neue Version woanders: Der Eintrag folgt der zuletzt gestarteten.</summary>
+    /// <summary>Wurde die Datei verschoben, folgt ihr der Eintrag. Gibt es die eingetragene noch, bleibt er: Ein Start aus den
+    /// Downloads soll ihn nicht von der installierten dorthin umziehen.</summary>
     public void Nachziehen() {
         using var start = Registry.CurrentUser.OpenSubKey(_start, writable: true);
-        if (start?.GetValue(Name) is string alt && alt != Befehl) {
+        if (start?.GetValue(Name) is string alt && alt != Befehl && !File.Exists(alt.Trim('"'))) {
             start.SetValue(Name, Befehl);
         }
     }

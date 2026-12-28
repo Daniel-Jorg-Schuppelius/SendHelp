@@ -343,6 +343,13 @@ public sealed class EmpfaengerTests {
             neu.Nachziehen();
             Assert.Equal(@"""C:\Neu\SendHelp.exe""", Eintrag());
 
+            // Die eingetragene gibt es noch, etwa weil sie installiert ist: Ein Start aus den Downloads ändert nichts.
+            var da = $"\"{Environment.ProcessPath}\"";
+            new Autostart(wurzel, Environment.ProcessPath!).Setzen(true);
+            neu.Nachziehen();
+            Assert.Equal(da, Eintrag());
+            neu.Setzen(true);
+
             // So schaltet ihn der Task-Manager ab. Eine neue Version darf das nicht aufheben, das Menü schon.
             Registry.SetValue(@"HKEY_CURRENT_USER\" + wurzel + freigabe, "SendHelp", new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
             alt.Nachziehen();
@@ -352,6 +359,24 @@ public sealed class EmpfaengerTests {
             alt.Setzen(false);
             Assert.False(alt.An);
             Assert.Null(Eintrag());
+        } finally {
+            Registry.CurrentUser.DeleteSubKeyTree(wurzel, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void InstallierteAppsZeigenNachDemUpdateDieNeueVersion() {
+        var wurzel = @"Software\SendHelp.Test." + Guid.NewGuid().ToString("N");
+        var app = $@"HKEY_CURRENT_USER\{wurzel}\Uninstall\{Installation.Eintrag}";
+        try {
+            Installation.VersionNachtragen(wurzel, @"C:\Programme\SendHelp\SendHelp.exe", "1.1.0");
+            Assert.Null(Registry.CurrentUser.OpenSubKey(wurzel)); // Ohne Setup entsteht kein Eintrag.
+            Registry.SetValue(app, "InstallLocation", @"C:\Programme\SendHelp\");
+            Registry.SetValue(app, "DisplayVersion", "1.0.0");
+            Installation.VersionNachtragen(wurzel, @"C:\Downloads\SendHelp.exe", "1.1.0");
+            Assert.Equal("1.0.0", Registry.GetValue(app, "DisplayVersion", null));
+            Installation.VersionNachtragen(wurzel, @"C:\Programme\SendHelp\SendHelp.exe", "1.1.0");
+            Assert.Equal("1.1.0", Registry.GetValue(app, "DisplayVersion", null));
         } finally {
             Registry.CurrentUser.DeleteSubKeyTree(wurzel, throwOnMissingSubKey: false);
         }
