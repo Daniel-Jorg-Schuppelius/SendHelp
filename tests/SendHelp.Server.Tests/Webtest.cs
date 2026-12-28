@@ -54,7 +54,7 @@ public abstract partial class Webtest : IDisposable {
 
     protected async Task<(HttpClient Platz, Guid Id)> Meldung(string text = "Outlook öffnet sich nicht.", string? diagnose = null) {
         var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Muster & Söhne"));
-        var m = _dienst.Meldung(text: text) with { Diagnose = diagnose is null ? null : JsonDocument.Parse(diagnose).RootElement };
+        var m = _dienst.Meldung(text: text) with { Diagnose = diagnose is null ? null : JsonElement.Parse(diagnose) };
         (await platz.Melden(m)).EnsureSuccessStatusCode();
         return (platz, m.Id);
     }

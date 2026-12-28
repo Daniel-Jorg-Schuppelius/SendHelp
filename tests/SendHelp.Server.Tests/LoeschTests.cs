@@ -28,7 +28,7 @@ public sealed class LoeschTests : IDisposable {
 
     private async Task<Guid> Melden(HttpClient platz, string text = "Text") {
         var m = _dienst.Meldung(text: text) with {
-            Diagnose = JsonDocument.Parse("""{"gruppen":[{"schluessel":"geraet","titel":"Gerät","werte":[{"name":"Name","wert":"GEHEIMGERAET"}]}]}""").RootElement,
+            Diagnose = JsonElement.Parse("""{"gruppen":[{"schluessel":"geraet","titel":"Gerät","werte":[{"name":"Name","wert":"GEHEIMGERAET"}]}]}"""),
         };
         (await platz.Melden(m)).EnsureSuccessStatusCode();
         (await platz.PutAsync($"/api/v1/meldungen/{m.Id}/screenshot", new ByteArrayContent(Testbild.Png()))).EnsureSuccessStatusCode();
@@ -141,7 +141,7 @@ public sealed class LoeschTests : IDisposable {
     public async Task NurDieDiagnoseZuVerlierenSagtDerServerDemEmpfaengerAuch() {
         var platz = await Platz();
         var m = _dienst.Meldung() with {
-            Diagnose = JsonDocument.Parse("""{"gruppen":[{"schluessel":"geraet","titel":"Gerät","werte":[]}]}""").RootElement,
+            Diagnose = JsonElement.Parse("""{"gruppen":[{"schluessel":"geraet","titel":"Gerät","werte":[]}]}"""),
         };
         (await platz.Melden(m)).EnsureSuccessStatusCode();
         var stand = (await _empfaenger.Liste()).Stand;
