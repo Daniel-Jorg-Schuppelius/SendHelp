@@ -2,10 +2,11 @@
 // darunter, deshalb fehlt ohne dieses Skript nur das Bild.
 'use strict';
 (() => {
-    const dunkel = window.matchMedia('(prefers-color-scheme: dark)');
+    const geraet = window.matchMedia('(prefers-color-scheme: dark)');
+    const dunkel = () => (document.documentElement.dataset.farben || (geraet.matches ? 'dunkel' : 'hell')) === 'dunkel';
     const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Dieselben Töne wie in stil.css. Eine Zeichenfläche kennt light-dark() nicht.
-    const farben = () => dunkel.matches
+    const farben = () => dunkel()
         ? { wert: '#338ced', dringend: '#e0685d', tinte: '#e8edf3', leise: '#9fabb9', linie: '#2d3845', flaeche: '#1a222c' }
         : { wert: '#257de0', dringend: '#cf4a40', tinte: '#111927', leise: '#55616f', linie: '#e2e7ed', flaeche: '#ffffff' };
     const schrift = { family: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif', size: 12 };
@@ -101,5 +102,6 @@
         bilder = [...document.querySelectorAll('canvas[data-diagramm]')].map(zeichnen);
     };
     alle();
-    dunkel.addEventListener('change', alle);
+    geraet.addEventListener('change', alle);
+    document.addEventListener('farben', alle);
 })();

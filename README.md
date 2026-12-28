@@ -41,7 +41,7 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.13.2` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.13.3` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |

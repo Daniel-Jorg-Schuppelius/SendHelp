@@ -44,6 +44,8 @@
 
 @layer base {
     :root { color-scheme: light dark; }
+    :root[data-farben=hell] { color-scheme: light; }
+    :root[data-farben=dunkel] { color-scheme: dark; }
     /* Auf großen Anzeigen wächst alles gemeinsam mit. */
     html { @apply 4xl:text-[18px]; }
     body { @apply bg-grund font-sans text-sm/6 text-tinte antialiased; }
@@ -367,6 +369,9 @@
     #hinweise small { @apply block; }
     .oben .flaeche p { @apply px-3 py-1.5; }
     .oben .flaeche button { @apply w-full justify-start bg-transparent font-medium shadow-none ring-0 hover:bg-matt; }
+    #farben { @apply mx-3 my-1.5 flex-nowrap; }
+    #farben button { @apply w-auto flex-1 justify-center px-3 py-1 font-semibold text-leise hover:bg-transparent hover:text-tinte; }
+    #farben [aria-pressed=true] { @apply bg-flaeche text-tinte shadow-xs; }
 
     /* ---- Startseite ---- */
     .kacheln { @apply mb-5 grid gap-5 max-sm:grid-cols-2 max-sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5; }

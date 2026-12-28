@@ -85,6 +85,26 @@ public sealed partial class LeitstandTests : Webtest {
         }
     }
 
+    [Theory]
+    [InlineData(null, "light dark")]
+    [InlineData("hell", "light")]
+    [InlineData("dunkel", "dark")]
+    [InlineData("\"><script>", "light dark")]
+    public async Task FarbenGeltenWieGewaehltAuchBeimAnmelden(string? wahl, string schema) {
+        for (var i = 0; i < 2; i++) {
+            using var anfrage = new HttpRequestMessage(HttpMethod.Get, i == 0 ? "/anmelden" : "/");
+            if (wahl is not null) {
+                anfrage.Headers.Add("Cookie", $"farben={Uri.EscapeDataString(wahl)}");
+            }
+            var seite = await (await _browser.SendAsync(anfrage)).Content.ReadAsStringAsync();
+            Assert.Contains($"name=\"color-scheme\" content=\"{schema}\"", seite, StringComparison.Ordinal);
+            Assert.Equal(schema != "light dark", seite.Contains($"data-farben=\"{wahl ?? "hell"}\"", StringComparison.Ordinal));
+            if (i == 0) {
+                await Angemeldet();
+            }
+        }
+    }
+
     [Fact]
     public async Task ReiterDerMeldungStehtInDerAdresse() {
         var (_, id) = await Meldung();

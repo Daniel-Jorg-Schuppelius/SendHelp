@@ -158,15 +158,36 @@
         }
     };
 
-    // ---- Menü breit oder schmal ----
-    // Als Cookie, weil der Server die Seite schon in der richtigen Breite schicken soll.
+    // ---- Aussehen ----
+    // Als Cookie, weil der Server die Seite schon richtig schicken soll. Sonst blitzte sie beim Laden falsch auf.
+    const merken = (name, wert) => {
+        document.cookie = `${name}=${wert}; path=/; max-age=${wert ? 31536000 : 0}; samesite=strict${location.protocol === 'https:' ? '; secure' : ''}`;
+    };
+    const farbwahl = $('#farben');
+    if (farbwahl) {
+        farbwahl.hidden = false;
+        farbwahl.addEventListener('click', e => {
+            const knopf = e.target.closest('button');
+            if (!knopf) {
+                return;
+            }
+            farbwahl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === knopf)));
+            document.documentElement.toggleAttribute('data-farben', knopf.value !== '');
+            if (knopf.value) {
+                document.documentElement.dataset.farben = knopf.value;
+            }
+            merken('farben', knopf.value); // Leer löscht die Wahl, dann entscheidet wieder das Gerät.
+            document.dispatchEvent(new Event('farben'));
+        });
+    }
+
     const leistenknopf = $('#leistenknopf');
     if (leistenknopf) {
         leistenknopf.hidden = false;
         leistenknopf.addEventListener('click', () => {
             const schmal = document.body.classList.toggle('enge-leiste');
             $('span', leistenknopf).textContent = leistenknopf.title = schmal ? 'Menü breit' : 'Menü schmal';
-            document.cookie = `leiste=${schmal ? 'schmal' : 'breit'}; path=/; max-age=31536000; samesite=strict${location.protocol === 'https:' ? '; secure' : ''}`;
+            merken('leiste', schmal ? 'schmal' : 'breit');
         });
     }
 
