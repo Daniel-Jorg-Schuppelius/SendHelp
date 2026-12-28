@@ -4,6 +4,7 @@
     var k = Model.Kunde;
     ViewData["Title"] = k.Name;
     ViewData["Bereich"] = "kunden";
+    ViewData["Diagramme"] = true;
     var telefon = Ansicht.Telefonlink(k.Telefon);
     var mail = Ansicht.Maillink(k.Mail);
     var daten = Model.Eingabe ?? new Stammdaten(k.Name, k.Ansprechpartner, k.Telefon, k.Mail, k.Anschrift, k.Notiz);
@@ -11,6 +12,7 @@
 }
 <p class="weg"><a href="/kunden">Kunden</a></p>
 <div class="kopf">
+    <span class="kuerzel size-12 text-base" aria-hidden="true">@Ansicht.Kuerzel(k.Name)</span>
     <h1>@k.Name</h1>
     <div class="knoepfe rechts">
         @if (telefon is not null) {
@@ -30,6 +32,12 @@
 @if (k.Notiz is not null) {
     <p class="kundennotiz">@k.Notiz</p>
 }
+<dl class="kennzahlen">
+    <div><dt>Offene Meldungen</dt><dd class="gross">@if (k.Offene > 0) {<a href="/meldungen?kunde=@k.Id">@k.Offene</a>} else {<text>0</text>}</dd><dd>@(k.ZuletztUm is { } um ? $"Zuletzt verbunden {Ansicht.Zeit(um)}" : "Noch nie verbunden")</dd></div>
+    <div><dt>Computer</dt><dd class="gross">@pcs.Count</dd><dd>@(pcs.Count(p => p.Any(c => c.Auffaellig.Count > 0)) is > 0 and var auffaellige ? $"{auffaellige} auffällig" : pcs.Count > 0 ? "Nichts auffällig" : "")</dd></div>
+    <div><dt>Zeit im @Ansicht.Monat(Ansicht.Heute)</dt><dd class="gross">@Zeiten.Dauer(Model.Zeiten.Sum(z => z.Minuten))</dd><dd>@Ansicht.Monat(Ansicht.Heute.AddMonths(-1)) @Zeiten.Dauer(Model.ZeitenVormonat.Sum(z => z.Minuten))</dd></div>
+    <div><dt>Nicht abgerechnet</dt><dd class="gross"><a href="/zeiten?offen=true&amp;kunde=@k.Id">@Zeiten.Dauer(Model.NichtAbgerechnet)</a></dd></div>
+</dl>
 <div class="akte">
     <div class="haupt-spalten">
         <section class="karte">
@@ -56,6 +64,15 @@
                     </li>
                 }
             </ul>
+        </section>
+        <section class="karte">
+            <h2>Meldungen je Woche</h2>
+            @if (Model.JeWoche.All(p => p.Wert == 0)) {
+                <p class="leer">In den letzten zwölf Wochen kam nichts.</p>
+            } else {
+                @if (Model.JeWoche.Any(p => p.Dringend > 0)) {<p class="legende"><span class="dringend">kann nicht arbeiten</span><span>übrige</span></p>}
+                @Diagramm.Zeichnen(Diagrammart.Saeulen, "Meldungen je Kalenderwoche", Model.JeWoche, w => $"{w}", flach: true)
+            }
         </section>
         <section class="karte">
             <div class="kopf"><h2>Verlauf</h2><a class="rechts" asp-page="/Meldungen/Meldungen" asp-route-kunde="@k.Id" asp-route-alle="true">Alle zeigen</a></div>
@@ -124,11 +141,6 @@
         </section>
         <section class="karte">
             <div class="kopf"><h2 id="zeit">Zeit</h2><a class="rechts" href="/zeiten?kunde=@k.Id">Alle zeigen</a></div>
-            <dl class="angaben summen">
-                <dt>@Ansicht.Monat(Ansicht.Heute)</dt><dd><b>@Zeiten.Dauer(Model.Zeiten.Sum(z => z.Minuten))</b></dd>
-                <dt>@Ansicht.Monat(Ansicht.Heute.AddMonths(-1))</dt><dd>@Zeiten.Dauer(Model.ZeitenVormonat.Sum(z => z.Minuten))</dd>
-                <dt>Nicht abgerechnet</dt><dd><a href="/zeiten?offen=true&amp;kunde=@k.Id">@Zeiten.Dauer(Model.NichtAbgerechnet)</a></dd>
-            </dl>
             <details>
                 <summary>Zeit ohne Meldung eintragen</summary>
                 <p class="leise">Etwa für einen Termin vor Ort.</p>

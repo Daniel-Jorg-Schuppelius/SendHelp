@@ -35,7 +35,12 @@ namespace SendHelp.Oberflaeche {
         Eye,
         Calendar,
         Chat,
-        Monitor
+        Monitor,
+        Remote,
+        Windows,
+        Disk,
+        Network,
+        Printer
     }
 
     /// <summary>
@@ -82,6 +87,34 @@ namespace SendHelp.Oberflaeche {
                     Polygon(g, pen, P(2.5f, 4f), P(21.5f, 4f), P(21.5f, 16f), P(2.5f, 16f));
                     g.DrawLine(pen, 12f, 16f, 12f, 20.5f);
                     g.DrawLine(pen, 7.5f, 20.5f, 16.5f, 20.5f);
+                    break;
+                case IconKind.Remote:
+                    Polygon(g, pen, P(2.5f, 4f), P(21.5f, 4f), P(21.5f, 16f), P(2.5f, 16f));
+                    Polyline(g, pen, P(7f, 7.5f), P(9.8f, 10f), P(7f, 12.5f));
+                    Polyline(g, pen, P(17f, 7.5f), P(14.2f, 10f), P(17f, 12.5f));
+                    g.DrawLine(pen, 7.5f, 20.5f, 16.5f, 20.5f);
+                    break;
+                case IconKind.Windows:
+                    g.DrawRectangle(pen, 3.5f, 3.5f, 17f, 17f);
+                    g.DrawLine(pen, 12f, 3.5f, 12f, 20.5f);
+                    g.DrawLine(pen, 3.5f, 12f, 20.5f, 12f);
+                    break;
+                case IconKind.Disk:
+                    g.DrawEllipse(pen, 4f, 3f, 16f, 5.5f);
+                    g.DrawLine(pen, 4f, 5.8f, 4f, 18.2f);
+                    g.DrawLine(pen, 20f, 5.8f, 20f, 18.2f);
+                    g.DrawArc(pen, 4f, 9.2f, 16f, 5.5f, 0f, 180f);
+                    g.DrawArc(pen, 4f, 15.4f, 16f, 5.5f, 0f, 180f);
+                    break;
+                case IconKind.Network:
+                    g.DrawEllipse(pen, 3f, 3f, 18f, 18f);
+                    g.DrawEllipse(pen, 8f, 3f, 8f, 18f);
+                    g.DrawLine(pen, 3f, 12f, 21f, 12f);
+                    break;
+                case IconKind.Printer:
+                    Polyline(g, pen, P(7f, 8f), P(7f, 3f), P(17f, 3f), P(17f, 8f));
+                    Polyline(g, pen, P(7f, 17f), P(3f, 17f), P(3f, 8f), P(21f, 8f), P(21f, 17f), P(17f, 17f));
+                    g.DrawRectangle(pen, 7f, 14f, 10f, 7f);
                     break;
                 case IconKind.Home:
                     Polyline(g, pen, P(2.8f, 11.8f), P(12f, 3.5f), P(21.2f, 11.8f));

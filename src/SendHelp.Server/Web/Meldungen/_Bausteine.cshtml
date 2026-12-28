@@ -1,6 +1,6 @@
 @* Gehört zum Textfeld im selben Kasten. Das Skript setzt den angeklickten Text dort ein, ohne Skript lässt er sich wenigstens abschreiben. *@
 @model Bausteinauswahl
-<details class="menue bausteine">
+<details class="menue">
     <summary>@(Model.Fruehere.Count > 0 ? $"Einfügen ({Model.Fruehere.Count} ähnliche)" : "Einfügen")</summary>
     <div class="flaeche auswahl">
         @if (Model.Fruehere.Count > 0) {

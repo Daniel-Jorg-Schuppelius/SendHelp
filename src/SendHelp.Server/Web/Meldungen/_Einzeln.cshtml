@@ -70,7 +70,7 @@
                     <form method="post" asp-page="/Meldungen/Meldung" asp-page-handler="" asp-route-id="@m.Id" id="antwort" class="flaeche formular">
                         <b>@(eigene ? "Rückruf vormerken" : "Rückruf zusagen")</b>
                         @if (!eigene) {
-                            <details class="dazu-schreiben" open="@(!string.IsNullOrEmpty(Model.Hinweis))">
+                            <details open="@(!string.IsNullOrEmpty(Model.Hinweis))">
                                 <summary>Dem Kunden etwas dazu schreiben</summary>
                                 <div class="textfeld">
                                     <label for="hinweis-rueckruf">Hinweis an den Kunden</label>
@@ -106,7 +106,7 @@
                             <textarea id="notiz" name="notiz" rows="4" maxlength="@KundenGrenzen.Notiz">@Model.Notiz</textarea>
                         </div>
                         @if (offen && !eigene) {
-                            <details class="dazu-schreiben" open="@(!string.IsNullOrEmpty(Model.Schlusshinweis))">
+                            <details open="@(!string.IsNullOrEmpty(Model.Schlusshinweis))">
                                 <summary>Dem Kunden etwas dazu schreiben</summary>
                                 <div class="textfeld">
                                     <label for="hinweis">Hinweis an den Kunden</label>
@@ -136,23 +136,25 @@
             <partial name="_Gespraech" model="Model" />
         }
 
-        <section class="verlaufsteil">
-            <h2>Verlauf</h2>
-            <ol class="ablauf">
-                @foreach (var v in verlauf.OrderBy(v => v.Um)) {
-                    <li><span class="zeit">@Ansicht.Zeit(v.Um)</span><span>@v.Text</span></li>
+        @if (verlauf.Any() || !string.IsNullOrWhiteSpace(e.Notiz) || m.Hinweis is not null || m.HatScreenshot) {
+            <section class="verlaufsteil">
+                <h2>Verlauf</h2>
+                <ol class="ablauf">
+                    @foreach (var v in verlauf.OrderBy(v => v.Um)) {
+                        <li><span class="zeit">@Ansicht.Zeit(v.Um)</span><span>@v.Text</span></li>
+                    }
+                </ol>
+                @if (!string.IsNullOrWhiteSpace(e.Notiz)) {
+                    <blockquote><small>Deine Notiz, nur für dich</small>@e.Notiz</blockquote>
                 }
-            </ol>
-            @if (!string.IsNullOrWhiteSpace(e.Notiz)) {
-                <blockquote><small>Deine Notiz, nur für dich</small>@e.Notiz</blockquote>
-            }
-            @if (m.Hinweis is not null) {
-                <blockquote><small>Dein Hinweis an den Kunden</small>@m.Hinweis</blockquote>
-            }
-            @if (m.HatScreenshot) {
-                <a class="foto" href="/meldung/@m.Id/bild"><img src="/meldung/@m.Id/bild" alt="Bildschirmfoto des Kunden"></a>
-            }
-        </section>
+                @if (m.Hinweis is not null) {
+                    <blockquote><small>Dein Hinweis an den Kunden</small>@m.Hinweis</blockquote>
+                }
+                @if (m.HatScreenshot) {
+                    <a class="foto" href="/meldung/@m.Id/bild"><img src="/meldung/@m.Id/bild" alt="Bildschirmfoto des Kunden"></a>
+                }
+            </section>
+        }
         @* Unten und schwebend: Oben würde er beim Erscheinen die Knöpfe unter der Maus wegschieben. *@
         <p id="geaendert" class="warnzeile" hidden>Diese Meldung hat sich inzwischen geändert. <a href="/meldung/@m.Id">Neu laden</a></p>
     </article>
@@ -200,7 +202,7 @@
                 <partial name="_Laufwerke" model="Model.Laufwerke" />
                 @if (e.Diagnose is null && Model.Computer?.Stand is { } stand) {<p class="leise">Stand @Ansicht.Zeit(stand)</p>}
                 @if (e.Diagnose is { Gruppen.Count: > 0 }) {
-                    <details class="system">
+                    <details>
                         <summary>Alle Systemangaben</summary>
                         @foreach (var gruppe in e.Diagnose.Gruppen) {
                             <h3>@gruppe.Titel</h3>

@@ -29,7 +29,7 @@
                 @foreach (var k in Model.Liste) {
                     var telefon = Ansicht.Telefonlink(k.Telefon);
                     <tr>
-                        <th scope="row"><a asp-page="/Kunden/Kunde" asp-route-id="@k.Id">@k.Name</a>@if (k.Ansprechpartner is not null) {<small>@k.Ansprechpartner</small>}</th>
+                        <th scope="row"><div class="flex items-center gap-3"><span class="kuerzel" aria-hidden="true">@Ansicht.Kuerzel(k.Name)</span><div><a asp-page="/Kunden/Kunde" asp-route-id="@k.Id">@k.Name</a>@if (k.Ansprechpartner is not null) {<small>@k.Ansprechpartner</small>}</div></div></th>
                         <td data-name="Telefon">@if (telefon is not null) {<a href="@telefon">@k.Telefon</a>} else {@(k.Telefon ?? "–")}</td>
                         <td data-name="Offen" class="zahl">@if (k.Offene > 0) {<a class="anzahl" href="/meldungen?kunde=@k.Id" aria-label="@k.Offene offen bei @k.Name">@k.Offene</a>} else {<span>0</span>}</td>
                         <td data-name="Computer" class="zahl">@k.Computer</td>

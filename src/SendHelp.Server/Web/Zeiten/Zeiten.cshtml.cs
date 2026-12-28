@@ -12,6 +12,10 @@ public sealed class ZeitenModel(Zeiten zeiten, Kunden kunden, Ansicht ansicht) :
     public IReadOnlyList<Zeiteintrag> Liste { get; private set; } = [];
     public IReadOnlyList<Kunde> Kunden { get; private set; } = [];
 
+    /// <summary>Jeder Tag des Monats, damit auch die Lücken zu sehen sind.</summary>
+    public IReadOnlyList<Punkt> JeTag => [.. Enumerable.Range(0, DateTime.DaysInMonth(Monat.Year, Monat.Month)).Select(Monat.AddDays)
+        .Select(tag => new Punkt($"{tag.Day}", $"{Ansicht.Wochentag(tag)}, {Ansicht.Kurzdatum(tag)}", Liste.Where(z => z.Tag == tag).Sum(z => z.Minuten)))];
+
     public static string Kurz(DateOnly monat) => Zeiten.Tagestext(monat)[..7];
 
     /// <summary>Die Auswahl, wie sie in Adressen steht.</summary>

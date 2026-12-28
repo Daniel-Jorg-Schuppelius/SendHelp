@@ -4,8 +4,8 @@ namespace SendHelp.Empfaenger;
 
 /// <summary>Der Computer zur gewählten Meldung: alles, was GetHelp mitgeschickt hat, und das Bildschirmfoto.</summary>
 internal sealed class ComputerAnsicht : ScrollHostPanel {
-    private readonly Label _stand, _auffaellig, _fehler;
-    private readonly Datenblatt _daten;
+    private readonly Label _name, _stand, _fehler;
+    private readonly Computerblatt _daten;
     private readonly ThemedButton _kopieren, _foto;
     private readonly Betreuerdienst _dienst;
     private BetreuerMeldung? _meldung;
@@ -13,12 +13,11 @@ internal sealed class ComputerAnsicht : ScrollHostPanel {
 
     public ComputerAnsicht(Size groesse, Betreuerdienst dienst) {
         (_dienst, Size) = (dienst, groesse);
-        _stand = Ui.Label(this, "", -3, 0, Width, subtle: true);
+        _name = Ui.Label(this, "", -5, 0, Width);
+        (_name.Font, _name.Height, _name.Anchor) = (Ui.PageTitleFont, 26, Ui.AnchorTop);
+        _stand = Ui.Label(this, "", -3, 27, Width, subtle: true);
         _stand.Anchor = Ui.AnchorTop;
-        _auffaellig = Ui.Label(this, "", -3, 22, Width);
-        (_auffaellig.Tag, _auffaellig.ForeColor, _auffaellig.Font, _auffaellig.Height, _auffaellig.Anchor) =
-            ("nostyle", AppTheme.Warning, Ui.HeaderFont, 20, Ui.AnchorTop);
-        _daten = new Datenblatt { Location = new Point(0, 52), Size = new Size(Width, Height - 94), Anchor = Ui.AnchorAll };
+        _daten = new Computerblatt { Location = new Point(0, 56), Size = new Size(Width, Height - 98), Anchor = Ui.AnchorAll };
         Controls.Add(_daten);
         _fehler = Ui.Label(this, "", -3, Height - 25, Width - 290);
         (_fehler.Tag, _fehler.ForeColor, _fehler.Anchor) = ("nostyle", AppTheme.Error, Ui.AnchorBottom);
@@ -32,7 +31,7 @@ internal sealed class ComputerAnsicht : ScrollHostPanel {
     public async Task ZeigenAsync(BetreuerMeldung m) {
         if (m.Id != _meldung?.Id) {
             _daten.Zeigen([]);
-            _auffaellig.Text = "";
+            _name.Text = m.Rechner ?? "Kein Computer";
             _stand.Text = m.Rechner is null ? "Zu dieser Meldung ist kein Computer bekannt." : "Wird geladen …";
         }
         _meldung = m;
@@ -48,9 +47,9 @@ internal sealed class ComputerAnsicht : ScrollHostPanel {
                 return; // Inzwischen ist eine andere Meldung gewählt.
             }
             _kopf = $"{c.Rechner}, {c.Benutzer}";
-            _stand.Text = $"{c.Rechner}, angemeldet: {c.Benutzer}" + (c.Stand is { } stand ? $", Stand {Meldungstext.Zeit(stand)}" : "");
-            _auffaellig.Text = string.Join(", ", c.Auffaellig);
-            _daten.Zeigen(c.Gruppen, "Zu diesem Computer liegen keine technischen Angaben vor. Der Kunde hat sie nicht mitgeschickt, oder ihre Löschfrist ist abgelaufen.");
+            _name.Text = c.Rechner;
+            _stand.Text = $"Angemeldet: {c.Benutzer}" + (c.Stand is { } stand ? $", Stand der Angaben {Meldungstext.Zeit(stand)}" : "");
+            _daten.Zeigen(c.Gruppen, "Zu diesem Computer liegen keine technischen Angaben vor. Der Kunde hat sie nicht mitgeschickt, oder ihre Löschfrist ist abgelaufen.", c.Auffaellig);
             _kopieren.Enabled = _daten.Gefuellt;
         } catch (DienstFehler e) {
             if (!IsDisposed && _meldung.Id == m.Id) {

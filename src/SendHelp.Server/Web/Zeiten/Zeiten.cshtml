@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Zeiten";
     ViewData["Bereich"] = "zeiten";
+    ViewData["Diagramme"] = !Model.Offen;
     var hier = "/zeiten" + Model.Auswahl(null, Model.Offen, Model.Kunde);
     var offen = Model.Liste.Where(z => z.AbgerechnetUm is null).ToList();
 }
@@ -35,6 +36,12 @@
 @if (Model.Liste.Count == 0) {
     <p class="leer">@(Model.Offen ? "Alles ist abgerechnet." : "In diesem Monat ist nichts eingetragen. Zeiten trägst du bei einer Meldung oder in der Kundenakte ein.")</p>
 } else {
+    if (!Model.Offen) {
+        <section class="karte mb-5">
+            <h2>Stunden je Tag</h2>
+            @Diagramm.Zeichnen(Diagrammart.Saeulen, "Erfasste Stunden je Tag", Model.JeTag, w => $"{w / 60}:{w % 60:00}", flach: true)
+        </section>
+    }
     <form method="post" asp-page-handler="Abrechnen" class="karte rollbar">
         <input type="hidden" name="monat" value="@ZeitenModel.Kurz(Model.Monat)">
         <input type="hidden" name="offen" value="@(Model.Offen ? "true" : "false")">

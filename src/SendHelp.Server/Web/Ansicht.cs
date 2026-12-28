@@ -198,6 +198,12 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
         _ => "Persönlich",
     };
 
+    /// <summary>Zwei Buchstaben zum schnellen Wiederfinden, etwa "SM" für Steuerbüro Muster.</summary>
+    public static string Kuerzel(string name) {
+        var worte = name.Split([' ', '-', '.'], StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsLetterOrDigit(w[0])).Take(2).ToList();
+        return string.Concat(worte.Select(w => char.ToUpper(w[0], Deutsch)));
+    }
+
     /// <returns>Null bei Meldungen, die zu keinem bestimmten Computer gehören.</returns>
     public static string? Geraet(string rechner, string benutzer) => rechner.Length == 0 ? null : $"{rechner}, {benutzer}";
 
@@ -263,12 +269,12 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
 
     public static void Einrichten(WebApplication app) {
         app.MapRazorPages();
-        app.MapGet("/uebersicht.css", () => Results.Stream(
-            typeof(Ansicht).Assembly.GetManifestResourceStream("uebersicht.css")!, "text/css; charset=utf-8"));
-        app.MapGet("/favicon.ico", () => Results.Stream(
-            typeof(Ansicht).Assembly.GetManifestResourceStream("symbol.svg")!, "image/svg+xml"));
-        app.MapGet("/sendhelp.js", () => Results.Stream(
-            typeof(Ansicht).Assembly.GetManifestResourceStream("sendhelp.js")!, "text/javascript; charset=utf-8"));
+        foreach (var (weg, datei, art) in new[] {
+            ("/uebersicht.css", "uebersicht.css", "text/css; charset=utf-8"), ("/favicon.ico", "symbol.svg", "image/svg+xml"),
+            ("/sendhelp.js", "sendhelp.js", "text/javascript; charset=utf-8"), ("/diagramme.js", "diagramme.js", "text/javascript; charset=utf-8"), ("/chart.js", "chart.js", "text/javascript; charset=utf-8"),
+        }) {
+            app.MapGet(weg, () => Results.Stream(typeof(Ansicht).Assembly.GetManifestResourceStream(datei)!, art));
+        }
         app.MapGet("/live", async (string? marke, Live live, HttpContext http) => Results.Text(await live.Warten(marke, http.RequestAborted))).RequireAuthorization();
         app.MapGet("/zeiten.csv", (string? monat, long? kunde, bool? offen, Zeiten zeiten) => offen is true
             ? Results.File(Zeiten.AlsCsv(zeiten.NichtAbgerechnet(kunde)), "text/csv; charset=utf-8", "zeiten-offen.csv")

@@ -7,7 +7,7 @@ public enum Zugang { Keiner, Programm, Webseite }
 
 /// <param name="Um">In der Ortszeit des Servers.</param>
 public sealed record Zugriff(DateTime Um, string Adresse, string Methode, string Pfad, int Status) {
-    private static readonly HashSet<string> Offen = new(["/uebersicht.css", "/sendhelp.js", "/favicon.ico"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Offen = new(["/uebersicht.css", "/sendhelp.js", "/diagramme.js", "/chart.js", "/favicon.ico"], StringComparer.OrdinalIgnoreCase);
 
     private bool Anmeldeseite => Pfad.TrimEnd('/').Equals("/anmelden", StringComparison.OrdinalIgnoreCase);
 

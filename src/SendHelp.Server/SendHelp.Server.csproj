@@ -10,6 +10,8 @@
     <EmbeddedResource Include="Web\uebersicht.css" LogicalName="uebersicht.css" />
     <EmbeddedResource Include="Web\symbol.svg" LogicalName="symbol.svg" />
     <EmbeddedResource Include="Web\sendhelp.js" LogicalName="sendhelp.js" />
+    <EmbeddedResource Include="Web\diagramme.js" LogicalName="diagramme.js" />
+    <EmbeddedResource Include="Web\chart.js" LogicalName="chart.js" />
   </ItemGroup>
 
   <ItemGroup>

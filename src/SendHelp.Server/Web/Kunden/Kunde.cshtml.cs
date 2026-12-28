@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace SendHelp.Server.Web;
 
-public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten, Termine termine, Ansicht ansicht) : PageModel {
+public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten, Termine termine, Statistik statistik, Ansicht ansicht) : PageModel {
     public Kunde Kunde { get; private set; } = null!;
     public IReadOnlyList<Computer> Computer { get; private set; } = [];
     public IReadOnlyList<Listenzeile> Verlauf { get; private set; } = [];
@@ -12,6 +12,7 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
     public IReadOnlyList<Zeiteintrag> ZeitenVormonat { get; private set; } = [];
     public IReadOnlyList<Termin> Termine { get; private set; } = [];
     public IReadOnlyList<Kontaktperson> Personen { get; private set; } = [];
+    public IReadOnlyList<Punkt> JeWoche { get; private set; } = [];
     public int NichtAbgerechnet { get; private set; }
 
     /// <summary>Was abgewiesen wurde, damit nichts Getipptes verloren geht.</summary>
@@ -30,6 +31,7 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
         Zeiten = zeiten.Monat(ansicht.Heute, id);
         Termine = termine.ZumKunden(id, erledigte: 5, jeReihe: true);
         Personen = kunden.Personen(id);
+        JeWoche = statistik.JeWoche(id);
         NichtAbgerechnet = zeiten.NichtAbgerechnet(id).Sum(z => z.Minuten);
         ZeitenVormonat = zeiten.Monat(ansicht.Heute.AddMonths(-1), id);
         return Page();

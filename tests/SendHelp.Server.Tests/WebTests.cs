@@ -142,6 +142,9 @@ public sealed partial class WebTests : Webtest {
         Assert.Equal(MeldungsStatus.Angekommen, (await platz.Auskunft(id)).Status);
     }
 
+    [GeneratedRegex("<script src=\"/(sendhelp|chart|diagramme)\\.js\" defer></script>")]
+    private static partial Regex EigeneSkripte();
+
     [Fact]
     public async Task FremderTextBleibtTextUndNurGueltigeIdsWerdenZumLink() {
         var (_, id) = await Meldung("<script>alert(1)</script>", """
@@ -154,8 +157,8 @@ public sealed partial class WebTests : Webtest {
             var antwort = await _browser.GetAsync(pfad);
             var seite = await antwort.Content.ReadAsStringAsync();
             Assert.Equal(pfad is not ("/kunden" or "/kunden/1/einstellungen"), seite.Contains("&lt;script&gt;", StringComparison.Ordinal));
-            // Nur das eigene Skript als Datei, nichts mitten in der Seite.
-            Assert.DoesNotContain("<script", seite.Replace("<script src=\"/sendhelp.js\" defer></script>", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            // Nur die eigenen Skripte als Datei, nichts mitten in der Seite.
+            Assert.DoesNotContain("<script", EigeneSkripte().Replace(seite, ""), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotMatch("(?i)<[^>]+ (on[a-z]+|style)=", seite);
             var regeln = antwort.Headers.GetValues("Content-Security-Policy").Single();
             Assert.Contains("default-src 'none'; script-src 'self';", regeln, StringComparison.Ordinal);

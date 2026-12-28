@@ -203,6 +203,46 @@ public sealed class EmpfaengerTests {
     });
 
     [Fact]
+    public void ComputerangabenWerdenZerlegtUndUnbekanntesBleibtStehen() {
+        static Systemzeile Zeile(string gruppe, string name, string wert) => Assert.Single(Systemzeile.Deuten(new DiagnoseGruppe(gruppe, "", [new(name, wert)])));
+
+        var voll = Zeile(DiagnoseSchluessel.Leistung, "Laufwerk C", "9,4 von 237,9 GB frei (4%)");
+        Assert.Equal(("4 % frei", "9,4 von 237,9 GB frei", 96, Systemstand.Fehler), (voll.Wert, voll.Zusatz, voll.Belegt, voll.Stand));
+        Assert.Equal((55, Systemstand.Normal), (Zeile(DiagnoseSchluessel.Leistung, "Laufwerk D", "4,5 von 10,0 GB frei (45%)").Belegt!.Value, Zeile(DiagnoseSchluessel.Leistung, "Laufwerk D", "1,0 von 10,0 GB frei (10%)").Stand));
+        var fern = Zeile(DiagnoseSchluessel.Fernwartung, "AnyDesk", "1 234 567 890 (Dienst läuft nicht)");
+        Assert.Equal(("1 234 567 890", "1234567890", "Dienst läuft nicht", Systemstand.Warnung), (fern.Wert, fern.Kopie, fern.Zusatz, fern.Stand));
+        var netz = Zeile(DiagnoseSchluessel.Netzwerk, "Ethernet", "10.0.0.17, 10.0.0.18, Gateway keins, DNS 10.0.0.2, 1000 MBit/s");
+        Assert.Equal(("10.0.0.17, 10.0.0.18", "Gateway keins, DNS 10.0.0.2, 1000 MBit/s"), (netz.Wert, netz.Zusatz));
+        Assert.Equal(Systemstand.Warnung, Zeile(DiagnoseSchluessel.Windows, "Neustart ausstehend", "ja").Stand);
+        Assert.Equal("Papierstau", Systemzeile.Deuten(new DiagnoseGruppe(DiagnoseSchluessel.Drucker, "", [new("PDF", "kein Fehler gemeldet, Standarddrucker"), new("Flur", "Papierstau")]))[0].Zusatz);
+
+        // Was der Kunde schickt, kann alles sein: Nichts davon darf verschwinden oder stören.
+        foreach (var (gruppe, wert) in new[] { (DiagnoseSchluessel.Leistung, "9 GB frei (999%)"), (DiagnoseSchluessel.Leistung, "300 %"), (DiagnoseSchluessel.Fernwartung, "nicht gefunden"), (DiagnoseSchluessel.Netzwerk, "fe80::1"), ("neu", "Wert"), (DiagnoseSchluessel.Leistung, "nicht ermittelt") }) {
+            var z = Zeile(gruppe, "Name", wert);
+            Assert.Equal(("Name", wert, wert, (int?)null), (z.Name, z.Wert, z.Kopie, z.Belegt));
+        }
+    }
+
+    [Fact]
+    public void ComputerblattZeigtJedeAngabeUndKlapptLangeListenAuf() => Oberflaeche(() => {
+        using var blatt = new Computerblatt { Size = new Size(620, 700) };
+        _ = blatt.Handle;
+        blatt.Zeigen([
+            new(DiagnoseSchluessel.Fernwartung, "Fernwartung", [new("AnyDesk", "123 456 789")]),
+            new(DiagnoseSchluessel.Fehler, "Fehler", [.. Enumerable.Range(1, 9).Select(i => new DiagnoseWert($"Quelle {i}", "2-mal, zuletzt 01.02. 10:00 (System)"))]),
+        ], hinweise: ["Neustart steht aus"]);
+        var liste = blatt.AccessibilityObject;
+        Assert.Equal((1 + 5 + 1, "Fernwartung, AnyDesk: 123 456 789"), (liste.GetChildCount(), liste.GetChild(0)!.Name));
+        Assert.Equal("Fehler, Alle 9 zeigen", liste.GetChild(6)!.Name);
+        using var bild = new Bitmap(620, 700);
+        blatt.DrawToBitmap(bild, new Rectangle(Point.Empty, bild.Size));
+        Assert.All(Enumerable.Range(0, 7), i => Assert.True(Bunt(bild, blatt.RectangleToClient(liste.GetChild(i)!.Bounds)) > 60, $"Angabe {i} ist leer."));
+        liste.GetChild(6)!.DoDefaultAction();
+        Assert.Equal((1 + 9 + 1, "Fehler, Weniger zeigen"), (liste.GetChildCount(), liste.GetChild(10)!.Name));
+        Assert.Contains("Quelle 9: 2-mal", blatt.AlsText(), StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void BlasenStehenJeAufIhrerSeiteUndZeigenIhrenText() => Oberflaeche(() => {
         using var blasen = new Sprechblasen { Size = new Size(500, 300) };
         _ = blasen.Handle;

@@ -29,9 +29,19 @@ dotnet run --project src/SendHelp.Server
 Der Dienst lauscht auf `http://127.0.0.1:8095` und ist nur vom eigenen Rechner erreichbar. `/health`
 antwortet ohne Anmeldung.
 
+## Aussehen der Weboberfläche ändern
+
+`uebersicht.css` entsteht mit Tailwind CSS aus `stil/stil.css`, `chart.js` ist eine Kopie von Chart.js. Beide liegen fertig im
+Repository, zum Bauen braucht es also kein Node.js. Nach einer Änderung an `stil/stil.css` oder an den Klassen einer Seite:
+
+```powershell
+npm --prefix stil ci
+npm --prefix stil run bauen
+```
+
 ## Release
 
-Ein Tag wie `v0.11.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.12.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |
@@ -125,8 +135,8 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Unter „Einfügen“ über der Notiz stehen auch Notizen erledigter Meldungen mit ähnlichem Problem, von allen Kunden. Verglichen werden
   die Wörter des Meldungstextes. Sie verschwinden mit der jeweiligen Meldung.
 - Textbausteine gehören zu keinem Kunden und bleiben, wenn einer gelöscht wird. Kundennamen und Kennwörter gehören nicht hinein.
-- Der Browser führt nur `/sendhelp.js` von diesem Server aus, fremde Skripte sperrt die Richtlinie (CSP). Außer Live-Ansicht,
-  Ton, Strg+K und dem Einfügen von Textbausteinen geht alles auch ohne Skript. Die Graphen zeichnet der Server als SVG.
+- Der Browser führt nur Skripte von diesem Server aus, fremde sperrt die Richtlinie (CSP). Außer Live-Ansicht, Ton, Strg+K, dem
+  Einfügen von Textbausteinen und den Diagrammen geht alles auch ohne Skript. Unter jedem Diagramm stehen die Zahlen als Tabelle.
 
 ## Empfänger einrichten
 

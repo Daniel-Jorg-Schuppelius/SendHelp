@@ -114,19 +114,23 @@ public sealed partial class LeitstandTests : Webtest {
         Assert.Contains("Deine Notiz, nur für dich</small>Patrone leer", text, StringComparison.Ordinal);
     }
 
-    /// <summary>Neue Regeln sollen die Maße vom Anfang der Datei nehmen, damit die Seiten nicht wieder auseinanderlaufen.</summary>
+    /// <summary>Das Stylesheet wird aus stil/ erzeugt. Wer danach eine Seite ändert und es vergisst, merkt es hier.</summary>
     [Fact]
-    public async Task SchriftAbstaendeUndEckenKommenNurAusDenFestenMassen() {
-        var css = await _browser.GetStringAsync("/uebersicht.css");
-        var regeln = css[css.IndexOf('}', StringComparison.Ordinal)..];
-        var lose = LosesMass().Matches(regeln).Select(m => m.Value).Where(m => !m.Contains("clamp", StringComparison.Ordinal));
-        Assert.Empty(lose);
-        Assert.True(regeln.Split("var(--a").Length > 100); // Sonst prüft der Ausdruck eine leere Datei.
+    public async Task ErzeugtesStylesheetKenntAlleKlassenDerSeiten() {
+        var (_, id) = await Meldung();
+        await Angemeldet();
+        var css = (await _browser.GetStringAsync("/uebersicht.css")).Replace("\\", "", StringComparison.Ordinal);
+        var fehlend = new SortedSet<string>();
+        foreach (var pfad in new[] { "/", $"/meldung/{id}", "/meldungen", "/termine", "/kunden", "/kunden/1", "/kunden/1/einstellungen", "/computer", "/zeiten", "/auswertung", "/verwaltung", "/servicezeiten", "/bausteine", "/zugriffe", "/zeiten/uebergabe", "/neu" }) {
+            foreach (Match m in Klassen().Matches(await _browser.GetStringAsync(pfad))) {
+                fehlend.UnionWith(m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(k => char.IsLetter(k[0]) && k != "frage" && !css.Contains("." + k, StringComparison.Ordinal)));
+            }
+        }
+        Assert.Empty(fehlend); // "frage" ist die gewöhnliche Marke ohne eigene Farbe, Klassen mit Ziffer vorn stehen im Stylesheet anders geschrieben.
     }
 
-    // 11px gehört zur Zeichenfläche der Diagramme, 18px ist die Grundgröße auf großen Anzeigen, 2px, 1rem und 50% sind Striche, Zähler und Punkte.
-    [GeneratedRegex(@"(?<![\w-])(font-size: (?!11px|18px)[\d.]|font: \d+ [\d.]|font: [\d.]+(rem|px)|border-radius: (?!0|2px|1rem|50%)[\d.]|(padding|margin|gap)(-[a-z-]+)?: [^;}]*(?<![\w-])[\d.]+(rem|px)[^;}]*)[^;}]*")]
-    private static partial Regex LosesMass();
+    [GeneratedRegex("class=\"([^\"]*)\"")]
+    private static partial Regex Klassen();
 
     [Fact]
     public async Task ImEmpfaengerErledigtTraegtDieGelaufeneZeitEin() {
