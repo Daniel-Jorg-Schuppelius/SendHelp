@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="sendhelp.ico" LogicalName="SendHelp.ico" />
+    <InternalsVisibleTo Include="GetHelp" />
+    <InternalsVisibleTo Include="SendHelp" />
+    <InternalsVisibleTo Include="GetHelp.Client.Tests" />
+    <InternalsVisibleTo Include="SendHelp.Empfaenger.Tests" />
+  </ItemGroup>
+
+</Project>

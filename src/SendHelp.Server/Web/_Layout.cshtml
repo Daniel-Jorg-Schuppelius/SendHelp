@@ -1,0 +1,71 @@
+@inject Meldungen Meldungen
+@inject Uhren Uhren
+@inject Live Live
+@inject Termine Termine
+@{
+    var angemeldet = User.Identity is { IsAuthenticated: true };
+    var bereich = ViewData["Bereich"] as string;
+    string? Hier(string name) => bereich == name ? "page" : null;
+}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="color-scheme" content="light dark">
+    <title>@ViewData["Title"] – SendHelp</title>
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <link rel="stylesheet" href="/uebersicht.css">
+    @if (angemeldet) {
+        <script src="/sendhelp.js" defer></script>
+    }
+</head>
+@if (angemeldet) {
+    // Die Marke zuerst: Was danach noch hereinkommt, holt das Skript gleich nach.
+    var marke = Live.Marke();
+    var offene = Meldungen.OffeneKurz();
+    var uhr = Uhren.Laufende();
+    <body class="mit-leiste" data-marke="@marke">
+        <header class="leiste">
+            <a class="marke-name" href="/" title="SendHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /></svg><span class="nur-vorlesen">SendHelp</span></a>
+            <nav id="bereiche" aria-label="Bereiche" data-neue="@string.Join(' ', offene.Where(o => o.Neu).Select(o => $"{o.Id:N}{(o.Dringend ? "!" : "")}").Concat(offene.Where(o => o.Antwort > 0).Select(o => $"antwort{o.Id:N}.{o.Antwort}")).Concat(Termine.Gleich().Select(t => $"termin{t}")))">
+                <a href="/" aria-current="@Hier("leitstand")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13V5h16v8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5" /></svg>Leitstand @if (offene.Count > 0) {<span class="anzahl" title="Offen">@offene.Count</span>}</a>
+                <a href="/meldungen" aria-current="@Hier("meldungen")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>Meldungen</a>
+                <a href="/termine" aria-current="@Hier("termine")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>Termine</a>
+                <a href="/kunden" aria-current="@Hier("kunden")"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6" /></svg>Kunden</a>
+                <a href="/computer" aria-current="@Hier("computer")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4" /></svg>Computer</a>
+                <a href="/zeiten" aria-current="@Hier("zeiten")"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Zeiten</a>
+                <a href="/auswertung" aria-current="@Hier("auswertung")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3" /></svg>Auswertung</a>
+                <a href="/verwaltung" aria-current="@Hier("verwaltung")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg>Verwaltung</a>
+                <a href="/suche" aria-current="@Hier("suche")" data-suche title="Strg+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16 16l5 5" /></svg>Suchen</a>
+            </nav>
+            <div class="leiste-unten">
+                <div id="uhr" data-stand="@(uhr?.MeldungId)">
+                    @if (uhr is not null) {
+                        <a class="laufende-uhr" href="/meldung/@uhr.MeldungId" data-oeffnen title="Uhr läuft: @uhr.Kunde"><span class="nur-vorlesen">Uhr läuft, @uhr.Kunde: </span><b class="ziffern" data-uhr="@Ansicht.Ganzzahl(uhr.Dauer.TotalMilliseconds)" data-laeuft="ja">@Ansicht.Uhrzeit(uhr.Dauer)</b></a>
+                    }
+                </div>
+                <button type="button" id="ton" class="still" aria-pressed="true" hidden>Ton an</button>
+                <form method="post" asp-page="/Abmelden"><button class="still">Abmelden</button></form>
+            </div>
+        </header>
+        <main class="@(bereich == "leitstand" && ViewData["Title"] as string != "Neue Meldung" ? "leitstand" : null)">
+            @RenderBody()
+        </main>
+        <p id="meldezeile" role="status" hidden></p>
+        @if (bereich != "suche") {
+            <dialog id="suchfenster" aria-label="Suchen">
+                <partial name="_Suchfeld" model='""' />
+                <div id="treffer"></div>
+            </dialog>
+        }
+    </body>
+} else {
+    <body>
+        <main>
+            @RenderBody()
+        </main>
+    </body>
+}
+</html>

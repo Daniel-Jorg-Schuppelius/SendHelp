@@ -1,6 +1,6 @@
-# Hilfe-Knopf: Konzept
+# SendHelp: Konzept
 
-Stand: 27.12.2026. „Hilfe-Knopf“ ist der Arbeitstitel. Die Programme heißen GetHelp (Kunde) und SendHelp (Betreuer).
+Stand: 27.12.2026. Die Programme heißen GetHelp (Kunde) und SendHelp (Betreuer).
 
 Ein Kunde meldet ein Problem mit wenigen Klicks vom PC aus. Die Meldung erscheint samt Diagnose sofort
 am PC des Betreuers. Bei dringenden Fällen klingelt zusätzlich sein Telefon, wenn er am PC nicht
@@ -121,7 +121,7 @@ nicht länger darauf.
 
 ```
 Kunden-PC                       Eigener Server                          Betreuer
-Hilfe-Knopf  --HTTPS-->  Dienst + Datenbank  <----HTTPS-----------  Empfänger am PC
+GetHelp   --HTTPS-->  Dienst + Datenbank  <----HTTPS-----------  Empfänger am PC
              <--Status--        |
                                 +-- Webübersicht  <---------------  Browser
                                 +-- baresip ---> SIP-Anbieter --->  Telefon

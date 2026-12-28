@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Hilfeknopf.Empfaenger/Hilfeknopf.Empfaenger.csproj" />
-    <Project Path="src/Hilfeknopf.Oberflaeche/Hilfeknopf.Oberflaeche.csproj" />
-    <Project Path="src/Hilfeknopf.Server/Hilfeknopf.Server.csproj" />
-    <Project Path="src/Hilfeknopf.Vertrag/Hilfeknopf.Vertrag.csproj" />
+    <Project Path="src/SendHelp.Empfaenger/SendHelp.Empfaenger.csproj" />
+    <Project Path="src/SendHelp.Oberflaeche/SendHelp.Oberflaeche.csproj" />
+    <Project Path="src/SendHelp.Server/SendHelp.Server.csproj" />
+    <Project Path="src/SendHelp.Vertrag/SendHelp.Vertrag.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Hilfeknopf.Empfaenger.Tests/Hilfeknopf.Empfaenger.Tests.csproj" />
-    <Project Path="tests/Hilfeknopf.Server.Tests/Hilfeknopf.Server.Tests.csproj" />
+    <Project Path="tests/SendHelp.Empfaenger.Tests/SendHelp.Empfaenger.Tests.csproj" />
+    <Project Path="tests/SendHelp.Server.Tests/SendHelp.Server.Tests.csproj" />
   </Folder>
 </Solution>

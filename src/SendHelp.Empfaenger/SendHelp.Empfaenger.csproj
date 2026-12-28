@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>SendHelp</AssemblyName>
+    <RootNamespace>SendHelp.Empfaenger</RootNamespace>
+    <ApplicationIcon>..\SendHelp.Oberflaeche\sendhelp.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <Version>0.8.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="SendHelp.Oberflaeche" />
+    <ProjectReference Include="..\SendHelp.Oberflaeche\SendHelp.Oberflaeche.csproj" />
+    <ProjectReference Include="..\SendHelp.Vertrag\SendHelp.Vertrag.csproj" />
+    <InternalsVisibleTo Include="SendHelp.Empfaenger.Tests" />
+  </ItemGroup>
+
+</Project>

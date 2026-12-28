@@ -1,17 +1,17 @@
 # SendHelp
 
 Die Seite des Betreuers zu [GetHelp](https://github.com/Daniel-Jorg-Schuppelius/GetHelp): Dienst für den eigenen Linux-Server, Webübersicht und
-Windows-Programm. Quelltext, Dienst und Datenordner heißen nach dem Arbeitstitel Hilfeknopf.
+Windows-Programm.
 
 Kunden melden Störungen vom PC aus, der Betreuer sieht sie sofort. Reagiert am PC niemand,
 ruft der Dienst an. Wie alles zusammenhängt, steht im [Konzept](KONZEPT.md).
 
 | Ordner | Inhalt |
 |---|---|
-| `src/Hilfeknopf.Server` | Dienst: Schnittstelle `/api/v1`, Webübersicht (`Web`), SQLite-Datenbank, Verwaltungsbefehle |
-| `src/Hilfeknopf.Empfaenger` | Empfänger im Infobereich, am PC des Betreuers |
-| `src/Hilfeknopf.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
-| `src/Hilfeknopf.Vertrag` | Datenklassen der Schnittstelle, auch für Client und Empfänger |
+| `src/SendHelp.Server` | Dienst: Schnittstelle `/api/v1`, Webübersicht (`Web`), SQLite-Datenbank, Verwaltungsbefehle |
+| `src/SendHelp.Empfaenger` | Empfänger im Infobereich, am PC des Betreuers |
+| `src/SendHelp.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
+| `src/SendHelp.Vertrag` | Datenklassen der Schnittstelle, auch für Client und Empfänger |
 | `betrieb` | systemd-Dienst, Einstellungen und Apache-Zeilen für den Server |
 | `tests` | Dienst, Webübersicht und Empfänger |
 
@@ -21,19 +21,33 @@ Gebraucht wird das .NET-10-SDK.
 
 ```powershell
 dotnet test
-dotnet run --project src/Hilfeknopf.Server
+dotnet run --project src/SendHelp.Server
 ```
 
 Der Dienst lauscht auf `http://127.0.0.1:8095` und ist nur vom eigenen Rechner erreichbar. `/health`
 antwortet ohne Anmeldung.
 
+## Release
+
+Ein Tag wie `v0.8.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Schlägt ein Test fehl, kommen keine Dateien dazu.
+
+| Datei | Inhalt |
+|---|---|
+| `SendHelp.exe` | Programm für den Betreuer, ohne Installation |
+| `sendhelp-server-<Version>-linux-x64.tar.gz` | Dienst für den Linux-Server |
+
+Signiert wird `SendHelp.exe` nur, wenn im Repository die Secrets `SIGN_CERTIFICATE` (PFX-Datei als Base64) und `SIGN_PASSWORD` stehen. Unter
+Actions lässt sich der Ablauf auch von Hand starten, dann entsteht kein Release. Auf dem eigenen PC baut `./bauen.ps1` dieselben Dateien
+nach `ausgabe`.
+
 ## Verwalten
 
 ```powershell
-dotnet run --project src/Hilfeknopf.Server -- kunde-anlegen "Muster GmbH"
-dotnet run --project src/Hilfeknopf.Server -- empfaenger-anlegen "Büro"
-dotnet run --project src/Hilfeknopf.Server -- betreuer-anlegen "Daniel"
-dotnet run --project src/Hilfeknopf.Server -- arbeitsplaetze
+dotnet run --project src/SendHelp.Server -- kunde-anlegen "Muster GmbH"
+dotnet run --project src/SendHelp.Server -- empfaenger-anlegen "Büro"
+dotnet run --project src/SendHelp.Server -- betreuer-anlegen "Daniel"
+dotnet run --project src/SendHelp.Server -- arbeitsplaetze
 ```
 
 Weitere Befehle: `code-anlegen "Muster GmbH" 1h|1d|1w`, `arbeitsplatz-sperren`, `empfaenger-sperren`, `betreuer-zuruecksetzen`.
@@ -42,8 +56,8 @@ Kundencode, Schlüssel und Kennwort werden nur einmal angezeigt; gespeichert ist
 Endgültig löschen, etwa am Vertragsende. Ohne `ja` zeigen beide Befehle nur, was wegfällt:
 
 ```powershell
-dotnet run --project src/Hilfeknopf.Server -- kunde-loeschen "Muster GmbH" ja    # mit allen Arbeitsplätzen und Meldungen
-dotnet run --project src/Hilfeknopf.Server -- arbeitsplatz-loeschen 12 ja
+dotnet run --project src/SendHelp.Server -- kunde-loeschen "Muster GmbH" ja    # mit allen Arbeitsplätzen und Meldungen
+dotnet run --project src/SendHelp.Server -- arbeitsplatz-loeschen 12 ja
 ```
 
 Die Schlüssel gelten danach sofort nicht mehr, laufende Empfänger nehmen die Meldungen aus der Liste. Wer später
@@ -98,7 +112,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
   Herunterladen ein. Als abgerechnet gelten die Zeiten erst nach „Als abgerechnet markieren“.
 - Der Suchbegriff steht verschlüsselt in einem Cookie und nicht in der Adresse, damit er nicht im Protokoll des Webservers landet.
 - Den Stand der Sicherung liest der Dienst am Zeitstempel von `letzte-sicherung` neben der Datenbank ab. Das Skript
-  `betrieb/hilfeknopf-tresor` setzt ihn nach jeder geprüften Sicherung.
+  `betrieb/sendhelp-tresor` setzt ihn nach jeder geprüften Sicherung.
 - Neue Meldungen erscheinen ohne Neuladen und mit Ton. Dafür liegt immer eine Anfrage an `/live` bis zu 25 Sekunden beim
   Dienst. Den Ton erlaubt der Browser erst nach dem ersten Klick auf der Seite.
 - Es läuft höchstens eine Uhr. „Anrufen“ und „AnyDesk“ in der Meldung starten sie, „Erledigt“ trägt ihre Minuten ein, auch
@@ -107,7 +121,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Unter der Notiz stehen auch Notizen erledigter Meldungen mit ähnlichem Problem, von allen Kunden. Verglichen werden
   die Wörter des Meldungstextes. Sie verschwinden mit der jeweiligen Meldung.
 - Textbausteine gehören zu keinem Kunden und bleiben, wenn einer gelöscht wird. Kundennamen und Kennwörter gehören nicht hinein.
-- Der Browser führt nur `/hilfeknopf.js` von diesem Server aus, fremde Skripte sperrt die Richtlinie (CSP). Außer Live-Ansicht,
+- Der Browser führt nur `/sendhelp.js` von diesem Server aus, fremde Skripte sperrt die Richtlinie (CSP). Außer Live-Ansicht,
   Ton, Strg+K und dem Einfügen von Textbausteinen geht alles auch ohne Skript. Die Graphen zeichnet der Server als SVG.
 
 ## Empfänger einrichten
@@ -124,7 +138,7 @@ Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links ei
 
 ## Einstellungen des Dienstes
 
-Sie stehen in `src/Hilfeknopf.Server/appsettings.json`: Adresse, Pfad der Datenbank, Grenzwerte und
+Sie stehen in `src/SendHelp.Server/appsettings.json`: Adresse, Pfad der Datenbank, Grenzwerte und
 Servicezeiten. Ein relativer Pfad zählt ab dem Ordner des Programms. Die Servicezeiten
 von dort gelten nur, bis auf der Webseite unter Verwaltung zum ersten Mal andere gespeichert werden. Feiertage zählen erst, wenn dort ein
 Bundesland gewählt ist. Örtliche, etwa das Augsburger Friedensfest, trägt man als freien Tag ein. An freien Tagen ruft Dringendes nur bei
@@ -159,18 +173,17 @@ ihn ab.
 
 ## Auf dem Server
 
-Vorlagen für einen Debian-Server liegen in `betrieb`. Sie gehen von `/srv/hilfeknopf` und einem Benutzer `hilfeknopf` aus, beides ist anzupassen.
+Vorlagen für einen Debian-Server liegen in `betrieb`. Sie gehen von `/srv/sendhelp` und einem Benutzer `sendhelp` aus, beides ist anzupassen.
 In dem Ordner liegen `programm`, `daten`, `einstellungen.env` (Vorlage: `einstellungen.env.beispiel`) und `verwalten`. .NET bringt das
 Programm selbst mit; Updates von .NET kommen deshalb nur mit einem neuen Paket auf den Server.
 
-```powershell
-dotnet publish src/Hilfeknopf.Server -c Release -r linux-x64 --self-contained true -o paket
-```
+Das Paket `sendhelp-server-<Version>-linux-x64.tar.gz` steht bei jedem [Release](https://github.com/Daniel-Jorg-Schuppelius/SendHelp/releases).
+Es enthält `programm` und die Vorlagen aus `betrieb`.
 
 ```bash
-systemctl status hilfeknopf
-journalctl -u hilfeknopf
-runuser -u hilfeknopf -- /srv/hilfeknopf/verwalten betreuer-anlegen "Daniel"
+systemctl status sendhelp
+journalctl -u sendhelp
+runuser -u sendhelp -- /srv/sendhelp/verwalten betreuer-anlegen "Daniel"
 ```
 
 Eine neue Version erweitert die Datenbank beim ersten Start. Ältere Programme öffnen sie danach nicht mehr, deshalb gehört vor jedes Update
@@ -179,33 +192,33 @@ eine Sicherung.
 ### Verschlüsselter Bereich
 
 `daten` und `einstellungen.env` liegen in `tresor.img`, einem mit LUKS verschlüsselten Bereich von zum Beispiel 20 GB. Der Server
-öffnet ihn beim Start selbst (`hilfeknopf-tresor.service`). Der Schlüssel hat zwei Hälften:
-eine in `/etc/hilfeknopf` auf dem Server, die andere auf der Synology. Ist die Synology nicht erreichbar, wartet der
+öffnet ihn beim Start selbst (`sendhelp-tresor.service`). Der Schlüssel hat zwei Hälften:
+eine in `/etc/sendhelp` auf dem Server, die andere auf der Synology. Ist die Synology nicht erreichbar, wartet der
 Dienst auf sie.
 
 ```bash
-hilfeknopf-tresor auslagern nas.example.org:/volume1/hilfeknopf   # Hälfte auf die Synology bringen
-hilfeknopf-tresor notschluessel                                   # Ersatz zum Ausdrucken
+sendhelp-tresor auslagern nas.example.org:/volume1/sendhelp   # Hälfte auf die Synology bringen
+sendhelp-tresor notschluessel                                   # Ersatz zum Ausdrucken
 ```
 
 Geht eine Hälfte verloren und gibt es keinen Notschlüssel auf Papier, sind Daten **und** Sicherungen weg.
 
 ### Sicherung
 
-Jede Nacht um 23:30 Uhr (`hilfeknopf-sicherung.timer`) gehen Datenbank und Einstellungen verschlüsselt auf die Synology,
-in `/volume1/hilfeknopf/sicherung`. Jede Sicherung wird zurückgelesen und verglichen, Stände älter als 14 Tage
+Jede Nacht um 23:30 Uhr (`sendhelp-sicherung.timer`) gehen Datenbank und Einstellungen verschlüsselt auf die Synology,
+in `/volume1/sendhelp/sicherung`. Jede Sicherung wird zurückgelesen und verglichen, Stände älter als 14 Tage
 verschwinden danach. Scheitert eine, kommt eine E-Mail an `Mail__An`.
 
 ```bash
-systemctl start hilfeknopf-sicherung          # jetzt sichern
-hilfeknopf-tresor sicherungen
-hilfeknopf-tresor wiederherstellen <Name>     # nur die Datenbank; die vorherige bleibt 14 Tage daneben liegen
+systemctl start sendhelp-sicherung          # jetzt sichern
+sendhelp-tresor sicherungen
+sendhelp-tresor wiederherstellen <Name>     # nur die Datenbank; die vorherige bleibt 14 Tage daneben liegen
 ```
 
 Ist der Server verloren, reicht auf jedem Linux der Notschlüssel (gpg fragt danach, mit den Bindestrichen eingeben):
 
 ```bash
-gpg -d hilfeknopf-<Datum>.tar.gpg | tar -x
+gpg -d sendhelp-<Datum>.tar.gpg | tar -x
 ```
 
 ### Löschfristen
