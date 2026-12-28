@@ -8,7 +8,7 @@
     <RootNamespace>SendHelp.Empfaenger</RootNamespace>
     <ApplicationIcon>..\SendHelp.Oberflaeche\sendhelp.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <Version>0.13.1</Version>
+    <Version>0.13.2</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -327,19 +327,24 @@
         .aussenring { animation: drehen 7.2s linear infinite; }
         .innenring { animation: drehen 10.8s linear infinite reverse; }
     }
-    .marke-name span, .leiste nav a span { @apply sr-only; }
+    .marke-name span, .leiste nav a span, #leistenknopf span { @apply sr-only; }
     .leiste nav { @apply grid gap-1; }
     .leiste nav hr { @apply my-2 border-white/10; }
     .leiste nav a { @apply relative flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 font-semibold hover:bg-white/8 hover:text-white; }
     .leiste nav a[aria-current] { @apply bg-white/12 text-white; }
     .leiste nav a[aria-current] .symbol { @apply text-logo; }
     .leiste nav .anzahl { @apply absolute top-0.5 -right-1 min-w-5 px-1.5 text-[0.6875rem]/4.5; }
+    /* Darunter ist für die breite kein Platz, dort gibt es nichts zu wählen. */
+    #leistenknopf { @apply mt-auto justify-center rounded-lg bg-transparent px-3 py-2.5 text-leistentext shadow-none ring-0 hover:bg-white/8 hover:text-white max-xl:hidden; }
+    #leistenknopf .symbol { @apply text-current; }
+    .enge-leiste #leistenknopf .symbol { @apply -scale-x-100; }
     @media (width >= 80rem) {
+        .mit-leiste:not(.enge-leiste) #leistenknopf { @apply justify-start gap-3 py-2; }
         .mit-leiste:not(.enge-leiste) { @apply grid-cols-[15rem_minmax(0,1fr)]; }
         .mit-leiste:not(.enge-leiste) .leiste { @apply px-4; }
         .mit-leiste:not(.enge-leiste) .marke-name { @apply justify-start px-2; }
         .mit-leiste:not(.enge-leiste) .leiste nav a { @apply justify-start py-2; }
-        .mit-leiste:not(.enge-leiste) :is(.marke-name span, .leiste nav a span) { @apply not-sr-only; }
+        .mit-leiste:not(.enge-leiste) :is(.marke-name span, .leiste nav a span, #leistenknopf span) { @apply not-sr-only; }
         .mit-leiste:not(.enge-leiste) .leiste nav .anzahl { @apply static ml-auto px-2 text-xs/5; }
     }
 
@@ -405,6 +410,10 @@
 
     /* ---- Leitstand: jede Spalte rollt für sich ---- */
     main.leitstand { @apply grid h-[calc(100dvh-4rem)] max-w-none grid-cols-[23rem_minmax(0,1fr)] p-0 max-xl:grid-cols-[18rem_minmax(0,1fr)]; }
+    /* Das breite Menü nimmt der Liste etwas ab, nicht dem Chat. */
+    @media (80rem <= width < 100rem) {
+        .mit-leiste:not(.enge-leiste) main.leitstand { @apply grid-cols-[18rem_minmax(0,1fr)]; }
+    }
     .leitstand .spalte { @apply overflow-y-auto border-r border-linie bg-flaeche; }
     .spalte, .blatt, .umfeld, #nachrichten { scrollbar-width: thin; }
     .spaltenkopf { @apply sticky top-0 z-10 border-b border-linie bg-flaeche px-4 pt-4 pb-3; }

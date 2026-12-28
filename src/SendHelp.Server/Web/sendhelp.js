@@ -158,6 +158,18 @@
         }
     };
 
+    // ---- Menü breit oder schmal ----
+    // Als Cookie, weil der Server die Seite schon in der richtigen Breite schicken soll.
+    const leistenknopf = $('#leistenknopf');
+    if (leistenknopf) {
+        leistenknopf.hidden = false;
+        leistenknopf.addEventListener('click', () => {
+            const schmal = document.body.classList.toggle('enge-leiste');
+            $('span', leistenknopf).textContent = leistenknopf.title = schmal ? 'Menü breit' : 'Menü schmal';
+            document.cookie = `leiste=${schmal ? 'schmal' : 'breit'}; path=/; max-age=31536000; samesite=strict${location.protocol === 'https:' ? '; secure' : ''}`;
+        });
+    }
+
     // ---- Ton bei neuen Meldungen ----
     const tonknopf = $('#ton');
     let klang = null;

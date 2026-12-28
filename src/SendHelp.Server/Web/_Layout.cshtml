@@ -3,6 +3,7 @@
     var angemeldet = User.Identity is { IsAuthenticated: true };
     var bereich = ViewData["Bereich"] as string;
     var leitstand = ViewData["Leitstand"] is true;
+    var schmal = Context.Request.Cookies["leiste"] == "schmal"; // Vom Server, damit das Menü beim Laden nicht springt.
     string? Hier(string name) => bereich == name ? "page" : null;
 }
 <!DOCTYPE html>
@@ -26,7 +27,7 @@
 @if (angemeldet) {
     var rahmen = Rahmenbau.Bauen();
     var wer = User.Identity!.Name ?? "";
-    <body class="mit-leiste @(leitstand ? "enge-leiste" : null)" data-marke="@rahmen.Marke">
+    <body class="mit-leiste @(schmal ? "enge-leiste" : null)" data-marke="@rahmen.Marke">
         <header class="leiste">
             <a class="marke-name" href="/" title="SendHelp">@Symbol.Logo<span>SendHelp</span></a>
             <nav id="bereiche" aria-label="Bereiche" data-live data-neue="@rahmen.Neue">
@@ -41,6 +42,7 @@
                 <a href="/auswertung" title="Auswertung" aria-current="@Hier("auswertung")">@Symbol.Zeichnen("saeulen", "size-5.5")<span>Auswertung</span></a>
                 <a href="/verwaltung" title="Verwaltung" aria-current="@Hier("verwaltung")">@Symbol.Zeichnen("regler", "size-5.5")<span>Verwaltung</span></a>
             </nav>
+            <button type="button" id="leistenknopf" title="@(schmal ? "Menü breit" : "Menü schmal")" hidden>@Symbol.Zeichnen("einklappen", "size-5.5")<span>@(schmal ? "Menü breit" : "Menü schmal")</span></button>
         </header>
         <div class="rahmen">
             <div class="oben">

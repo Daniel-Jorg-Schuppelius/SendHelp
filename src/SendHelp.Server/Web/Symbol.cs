@@ -24,6 +24,7 @@ public static class Symbol {
         ["glocke"] = "<path d=\"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4\"/>",
         ["haken"] = "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
         ["ort"] = "<path d=\"M12 21c-5-6-7-9-7-12a7 7 0 0 1 14 0c0 3-2 6-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
+        ["einklappen"] = "<path d=\"M4 5h16v14H4zM9 5v14M16 9l-3 3 3 3\"/>",
         ["blatt"] = "<path d=\"M5 3h10l4 4v14H5zM9 12h6M9 16h6\"/>",
     }.ToFrozenDictionary();
 

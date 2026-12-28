@@ -67,6 +67,24 @@ public sealed partial class LeitstandTests : Webtest {
         Assert.True(seite.IndexOf("Nichts geht mehr", StringComparison.Ordinal) < seite.IndexOf("Drucker klemmt", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("breit", false)]
+    [InlineData("schmal", true)]
+    [InlineData("\"><script>", false)]
+    public async Task MenueBleibtAufJederSeiteSoBreitWieGewaehlt(string? wahl, bool schmal) {
+        await Angemeldet();
+        foreach (var pfad in new[] { "/", "/leitstand" }) {
+            using var anfrage = new HttpRequestMessage(HttpMethod.Get, pfad);
+            if (wahl is not null) {
+                anfrage.Headers.Add("Cookie", $"leiste={Uri.EscapeDataString(wahl)}");
+            }
+            var seite = await (await _browser.SendAsync(anfrage)).Content.ReadAsStringAsync();
+            Assert.Contains("id=\"leistenknopf\"", seite, StringComparison.Ordinal);
+            Assert.Equal(schmal, seite.Contains("enge-leiste", StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public async Task ReiterDerMeldungStehtInDerAdresse() {
         var (_, id) = await Meldung();
