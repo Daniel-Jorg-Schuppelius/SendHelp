@@ -6,6 +6,8 @@
 }
 <div class="kopf">
     <h1>Computer</h1>
+</div>
+<div class="filter">
     <nav class="reiter" aria-label="Auswahl">
         <a href="/computer" aria-current="@(Model.Art is null ? "page" : null)">Alle <span>@Model.Alle</span></a>
         <a href="/computer?art=auffaellig" aria-current="@(Model.Art == "auffaellig" ? "page" : null)">Auffällig <span>@Model.Auffaellige</span></a>

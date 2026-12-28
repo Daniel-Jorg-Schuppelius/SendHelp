@@ -29,7 +29,7 @@ antwortet ohne Anmeldung.
 
 ## Release
 
-Ein Tag wie `v0.8.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.11.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |
@@ -72,7 +72,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 
 | Bereich | Inhalt |
 |---|---|
-| Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Uhr, Rückruf und Abschluss, rechts Kunde, Computer und frühere Meldungen |
+| Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Rückruf, Uhr und Gespräch, rechts Kunde, Computer und frühere Meldungen |
 | Neue Meldung | Anrufe, Mails und Gespräche selbst notieren, mit oder ohne Computer |
 | Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, Filter nach Kunde, Dringlichkeit und Stand, einzelne Woche per Klick im Graphen |
 | Termine | Woche mit Terminen und zugesagten Rückrufen, einmalig oder wiederkehrend, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
@@ -93,7 +93,9 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Der Vormonat zählt im Vergleich nur bis zum selben Tag.
 - Erfasste Zeiten bleiben drei Jahre (`Loeschfristen:Zeit`), auch wenn die Meldung schon gelöscht ist. Mit dem Kunden verschwinden sie.
 - Abgerechnete Zeiten lassen sich nicht ändern oder entfernen, bis „abgerechnet“ zurückgenommen ist.
-- „Rückfrage“ in der Meldung schickt dem Kunden eine Nachricht, er antwortet im Fenster seiner Meldung. Das braucht den Client
+- „Erledigt“ bleibt in der Meldung immer sichtbar und klappt Notiz, Hinweis an den Kunden und Minuten auf. „Nur speichern“ legt die
+  Notiz ab, ohne abzuschließen, sie steht dann im Verlauf. Blau ist nur der nächste sinnvolle Schritt.
+- „Nachricht an den Kunden“ in der Meldung schickt ihm eine Rückfrage, er antwortet im Fenster seiner Meldung. Das braucht den Client
   ab 0.5.0. Ältere zeigen die Frage nicht an, dann steht sie im Leitstand weiter als „noch nicht beim Kunden“.
 - Ab Client 0.6.0 geht bei einer Rückfrage unten rechts ein kleines Fenster mit Frage und Antwortfeld auf, ohne die Tastatur zu
   übernehmen, und nach einem Neustart noch einmal, solange die Antwort fehlt. „Ganze Meldung öffnen“ zeigt den Verlauf.
@@ -118,7 +120,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Es läuft höchstens eine Uhr. „Anrufen“ und „AnyDesk“ in der Meldung starten sie, „Erledigt“ trägt ihre Minuten ein, auch
   vom Empfänger aus. „Nur speichern“ lässt sie weiterlaufen, außer die Minuten wurden von Hand geändert.
 - Selbst notierte Meldungen lösen keinen Anruf aus, der Kunde sieht sie nicht, und sie zählen nicht zur Reaktionszeit.
-- Unter der Notiz stehen auch Notizen erledigter Meldungen mit ähnlichem Problem, von allen Kunden. Verglichen werden
+- Unter „Einfügen“ über der Notiz stehen auch Notizen erledigter Meldungen mit ähnlichem Problem, von allen Kunden. Verglichen werden
   die Wörter des Meldungstextes. Sie verschwinden mit der jeweiligen Meldung.
 - Textbausteine gehören zu keinem Kunden und bleiben, wenn einer gelöscht wird. Kundennamen und Kennwörter gehören nicht hinein.
 - Der Browser führt nur `/sendhelp.js` von diesem Server aus, fremde Skripte sperrt die Richtlinie (CSP). Außer Live-Ansicht,

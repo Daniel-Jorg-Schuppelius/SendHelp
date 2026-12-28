@@ -292,8 +292,10 @@
     });
 
     // ---- Aufklappende Menüs ----
+    // Wo schon etwas eingetippt ist, bleibt es offen, etwa beim Nachlesen rechts während der Notiz.
+    const angefangen = menue => [...bearbeitet].some(f => menue.contains(f));
     const menuesSchliessen = ausser => document.querySelectorAll('details.menue[open]').forEach(m => {
-        if (!ausser || !m.contains(ausser)) {
+        if (!ausser || !m.contains(ausser) && !angefangen(m)) {
             m.open = false;
         }
     });
@@ -310,6 +312,13 @@
             $('summary', offen).focus();
         }
     });
+
+    // "Erledigt" soll man anklicken und gleich losschreiben können. Das Ereignis steigt nicht auf, deshalb schon beim Einfangen.
+    document.addEventListener('toggle', e => {
+        if (e.target.open && e.target.matches('.abschliessen')) {
+            $('#notiz').focus({ preventScroll: true });
+        }
+    }, true);
 
     // ---- Textbausteine ----
     document.addEventListener('click', e => {
@@ -353,6 +362,9 @@
                 if (feld) {
                     feld.value = wert;
                     feld.dispatchEvent(new Event('input', { bubbles: true }));
+                    for (let auf = feld.closest('details'); auf; auf = auf.parentElement.closest('details')) {
+                        auf.open = true; // Sonst wäre der Entwurf da, aber nicht zu sehen.
+                    }
                 }
             });
         }

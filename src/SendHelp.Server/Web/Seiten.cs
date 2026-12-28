@@ -196,7 +196,7 @@ public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren
             : !string.IsNullOrWhiteSpace(minuten) && dauer is not (>= 1 and <= Zeiten.MinutenHoechstens) ? "Bitte 1 bis 1440 Minuten angeben."
             : null;
         if (fehler is not null) {
-            return Zeigen(id, x => x with { Fehler = fehler, Notiz = notiz, Minuten = dauer, Schlusshinweis = hinweis });
+            return Zeigen(id, x => x with { Fehler = fehler, Notiz = notiz, Minuten = dauer, Schlusshinweis = hinweis, BeimAbschluss = true });
         }
         if (erledigt) {
             try {
@@ -218,7 +218,7 @@ public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren
         }
         return erledigt && e.Meldung.Status != MeldungsStatus.Erledigt
             ? RedirectToPage("/Index") // Weiter mit dem, was als Nächstes dran ist.
-            : RedirectToPage("/Meldung", null, new { id }, "abschluss");
+            : RedirectToPage("/Meldung", new { id });
     }
 
     public IActionResult OnPostRueckfrage(Guid id, Guid kennung, string? text) {

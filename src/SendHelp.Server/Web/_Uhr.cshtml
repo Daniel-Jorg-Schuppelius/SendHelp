@@ -10,6 +10,6 @@
     @if (uhr is { Laeuft: true }) {
         <form method="post" asp-page="/Meldung" asp-page-handler="Uhr" asp-route-id="@id" data-still><button name="starten" value="false">Anhalten</button></form>
     } else {
-        <form method="post" asp-page="/Meldung" asp-page-handler="Uhr" asp-route-id="@id" data-still id="uhr-starten"><button name="starten" value="true" title="Startet auch bei Anrufen und AnyDesk">@(uhr is null ? "Uhr starten" : "Weiter")</button></form>
+        <form method="post" asp-page="/Meldung" asp-page-handler="Uhr" asp-route-id="@id" data-still id="uhr-starten"><button name="starten" value="true" aria-label="Uhr starten" title="Uhr starten. Sie startet auch bei Anrufen und AnyDesk">@(uhr is null ? "Starten" : "Weiter")</button></form>
     }
 </div>

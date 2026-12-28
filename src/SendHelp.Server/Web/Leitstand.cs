@@ -26,6 +26,9 @@ public sealed record Einzelansicht(
     public string? Schlusshinweis { get; init; }
     public int? Minuten { get; init; }
 
+    /// <summary>Der Fehler betrifft den Abschluss. Sein Menü steht dann gleich offen.</summary>
+    public bool BeimAbschluss { get; init; }
+
     /// <summary>Ändert er sich, lädt eine offene Seite die Meldung neu. Uhr und Rückfragen gehören nicht dazu, sie haben ihren eigenen.</summary>
     public string Stand => $"{Einzelheiten.Meldung.Id:N}.{Einzelheiten.Meldung.StatusUm.Ticks}.{Einzelheiten.Meldung.Status}.{Einzelheiten.Meldung.HatScreenshot}.{Zeiten.Count}.{Einzelheiten.Anrufe}.{Gespraech.Count > 0}.{Termine.Sum(t => t.Id * 31 + t.Beginn.Ticks)}";
 }

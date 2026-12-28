@@ -24,7 +24,8 @@ public sealed class RueckfragenTests : Webtest {
         var (platz, id) = await Meldung();
         await Angemeldet();
         Assert.Null((await platz.Auskunft(id)).Nachrichten);
-        Assert.Contains("Frage an den Kunden", await Text($"/meldung/{id}"), StringComparison.Ordinal);
+        var vorher = await Text($"/meldung/{id}");
+        Assert.Single(vorher.Split("Nachricht an den Kunden")[1..]); // Schon vor der ersten Nachricht da, und nur einmal.
         Assert.Equal($"/meldung/{id}", (await Fragen(id, "  Welcher <b>Drucker</b>? ")).Headers.Location!.OriginalString);
 
         // Wer nachfragt, hat gelesen: Es klingelt nicht weiter, und der Kunde weiß es auch.

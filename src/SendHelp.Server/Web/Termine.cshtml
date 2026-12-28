@@ -7,12 +7,14 @@
 }
 <div class="kopf">
     <h1>Termine vom @Ansicht.Kurzdatum(Model.Montag) bis @Ansicht.Datum(Model.Montag.AddDays(6))</h1>
+    <a class="knopf haupt rechts" href="/termin">Neuer Termin</a>
+</div>
+<div class="filter">
     <nav class="reiter" aria-label="Woche">
         <a href="/termine?woche=@Woche(-7)">Vorige</a>
         <a href="/termine" aria-current="@(Model.Montag == Ansicht.Montag(Ansicht.Heute) ? "true" : null)">Diese Woche</a>
         <a href="/termine?woche=@Woche(7)">Nächste</a>
     </nav>
-    <a class="knopf haupt" href="/termin">Neuer Termin</a>
 </div>
 <div class="woche">
     @foreach (var tag in Model.Tage) {

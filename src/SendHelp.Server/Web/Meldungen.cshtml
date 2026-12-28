@@ -7,6 +7,9 @@
 }
 <div class="kopf">
     <h1>Meldungen</h1>
+    <a class="knopf haupt rechts" href="/neu">Neue Meldung</a>
+</div>
+<div class="filter">
     @if (!Model.Gesucht) {
         <nav class="reiter" aria-label="Stand">
             @foreach (var (name, status, alle) in new (string, MeldungsStatus?, bool)[] { ("Offen", null, false), ("Neu", MeldungsStatus.Angekommen, false), ("Gesehen", MeldungsStatus.Gesehen, false), ("Rückruf", MeldungsStatus.Rueckruf, false), ("Erledigt", MeldungsStatus.Erledigt, false), ("Alle", null, true) }) {
@@ -15,8 +18,6 @@
             }
         </nav>
     }
-</div>
-<div class="filter">
     <form method="get" action="/meldungen" class="reihe" data-sofort>
         @if (Model.Alle) {<input type="hidden" name="alle" value="true">}
         @if (Model.Gesucht) {<input type="hidden" name="gesucht" value="true">}

@@ -1,4 +1,4 @@
-@* Mitte: was zu tun ist, von oben nach unten Problem, Werkzeuge, Abschluss, Verlauf. Rechts: alle Angaben zum Nachschlagen. *@
+@* Mitte: was zu tun ist, von oben nach unten Problem, Werkzeuge samt Abschluss, Gespräch, Verlauf. Rechts: alle Angaben zum Nachschlagen. *@
 @model Einzelansicht
 @{
     var e = Model.Einzelheiten;
@@ -12,6 +12,8 @@
     var nummern = new[] { (Wer: "Aus der Meldung", Nummer: m.Rueckruf), (Wer: k.Ansprechpartner ?? "Aus der Kundenakte", Nummer: k.Telefon) }
         .Select(n => (n.Wer, n.Nummer, Link: Ansicht.Telefonlink(n.Nummer))).Where(n => n.Link is not null).DistinctBy(n => n.Link).ToList();
     var ziele = Model.AnyDesk.Where(z => z.Adresse() is not null).ToList();
+    // Blau ist nur der nächste sinnvolle Schritt.
+    var neu = offen && m.Status == MeldungsStatus.Angekommen;
     var gelaufen = offen && Model.Uhr is { Minuten: > 0 } uhr ? uhr.Minuten : (int?)null;
     var verlauf = e.Verlauf.Select(v => (v.Um, Text: v.Status == MeldungsStatus.Angekommen ? "Eingegangen"
             : eigene && v.Status == MeldungsStatus.Gesehen ? "Von dir notiert" : Ansicht.Status(v.Status, v.Per))).ToList();
@@ -45,7 +47,7 @@
                 @* Die Eingabetaste löst den ersten Knopf eines Formulars aus. Gemeint ist im Zeitfeld die Zeit darin. *@
                 <button form="antwort" name="status" value="Rueckruf" hidden></button>
                 @if (m.Status == MeldungsStatus.Angekommen || m is { Status: MeldungsStatus.Gesehen, BestaetigtPer: Weg.Telefon }) {
-                    <button form="antwort" name="status" value="Gesehen">Gesehen</button>
+                    <button form="antwort" name="status" value="Gesehen" class="@(neu ? "haupt" : null)">Gesehen</button>
                 }
             }
             @if (nummern.Count == 1) {
@@ -68,11 +70,14 @@
                     <form method="post" asp-page="/Meldung" asp-page-handler="" asp-route-id="@m.Id" id="antwort" class="flaeche formular">
                         <b>@(eigene ? "Rückruf vormerken" : "Rückruf zusagen")</b>
                         @if (!eigene) {
-                            <div class="textfeld">
-                                <label for="hinweis-rueckruf">Hinweis an den Kunden (freiwillig)</label>
-                                <partial name="_Bausteine" model="Model.Antworten" />
-                                <textarea id="hinweis-rueckruf" name="hinweis" rows="2" maxlength="@Grenzen.Hinweis">@Model.Hinweis</textarea>
-                            </div>
+                            <details class="dazu-schreiben" open="@(!string.IsNullOrEmpty(Model.Hinweis))">
+                                <summary>Dem Kunden etwas dazu schreiben</summary>
+                                <div class="textfeld">
+                                    <label for="hinweis-rueckruf">Hinweis an den Kunden</label>
+                                    <partial name="_Bausteine" model="Model.Antworten" />
+                                    <textarea id="hinweis-rueckruf" name="hinweis" rows="2" maxlength="@Grenzen.Hinweis">@Model.Hinweis</textarea>
+                                </div>
+                            </details>
                         }
                         <div class="knoepfe">
                             <button name="wann" value="15">In 15 Min.</button>
@@ -85,50 +90,51 @@
                         </div>
                     </form>
                 </details>
-                @if (!eigene && Model.Gespraech.Count == 0) {
-                    <details class="menue" open="@(Model.Rueckfrage is not null)"><summary class="knopf">Rückfrage</summary>
-                        <partial name="_Rueckfrage" model="Model" view-data='new ViewDataDictionary(ViewData) { ["Klasse"] = "flaeche formular" }' />
-                    </details>
-                }
                 <details class="menue"><summary class="knopf">Termin</summary>
                     <partial name="_Terminformular" model="Model.NeuerTermin" view-data='new ViewDataDictionary(ViewData) { ["Klasse"] = "flaeche formular", ["Kurz"] = true }' />
                 </details>
-                <partial name="_Uhr" model="Model" />
             }
+            <div class="schluss">
+                @if (offen) {<partial name="_Uhr" model="Model" />}
+                <details class="menue abschliessen" open="@Model.BeimAbschluss">
+                    <summary class="knopf @(offen && !neu ? "haupt" : null)">@(offen ? "Erledigt" : "Notiz")</summary>
+                    <form method="post" asp-page="/Meldung" asp-page-handler="Abschliessen" asp-route-id="@m.Id" id="abschluss" class="flaeche formular">
+                        <button name="erledigt" value="false" hidden></button>
+                        <div class="textfeld">
+                            <label for="notiz">@(offen ? "Was hat geholfen?" : "Notiz") <small>Nur für dich</small></label>
+                            <partial name="_Bausteine" model="Model.Loesungen" />
+                            <textarea id="notiz" name="notiz" rows="4" maxlength="@KundenGrenzen.Notiz">@Model.Notiz</textarea>
+                        </div>
+                        @if (offen && !eigene) {
+                            <details class="dazu-schreiben" open="@(!string.IsNullOrEmpty(Model.Schlusshinweis))">
+                                <summary>Dem Kunden etwas dazu schreiben</summary>
+                                <div class="textfeld">
+                                    <label for="hinweis">Hinweis an den Kunden</label>
+                                    <partial name="_Bausteine" model="Model.Antworten" />
+                                    <textarea id="hinweis" name="hinweis" rows="2" maxlength="@Grenzen.Hinweis">@Model.Schlusshinweis</textarea>
+                                </div>
+                            </details>
+                        }
+                        <div class="fuss">
+                            <label class="minuten">Minuten heute <input name="minuten" type="number" min="1" max="@Zeiten.MinutenHoechstens" value="@(Model.Minuten ?? gelaufen)" data-eigen="@(Model.Minuten is null ? null : "ja")"></label>
+                            <input type="hidden" name="ausUhr" value="@gelaufen">
+                            <div class="knoepfe">
+                                @if (offen) {
+                                    <button name="erledigt" value="false">Nur speichern</button>
+                                    <button name="erledigt" value="true" class="haupt">Meldung abschließen</button>
+                                } else {
+                                    <button name="erledigt" value="false" class="haupt">Speichern</button>
+                                }
+                            </div>
+                        </div>
+                    </form>
+                </details>
+            </div>
         </div>
 
-        @if (Model.Gespraech.Count > 0) {
+        @if (Model.Gespraech.Count > 0 || offen && !eigene) {
             <partial name="_Gespraech" model="Model" />
         }
-        <form method="post" asp-page="/Meldung" asp-page-handler="Abschliessen" asp-route-id="@m.Id" id="abschluss" class="karte abschluss">
-            <button name="erledigt" value="false" hidden></button>
-            <div class="textfelder">
-                <div class="textfeld">
-                    <label for="notiz">@(offen ? "Was hat geholfen?" : "Notiz") <small>Nur für dich</small></label>
-                    <partial name="_Bausteine" model="Model.Loesungen" />
-                    <textarea id="notiz" name="notiz" rows="4" maxlength="@KundenGrenzen.Notiz">@Model.Notiz</textarea>
-                </div>
-                @if (offen && !eigene) {
-                    <div class="textfeld">
-                        <label for="hinweis">Hinweis an den Kunden <small>Freiwillig</small></label>
-                        <partial name="_Bausteine" model="Model.Antworten" />
-                        <textarea id="hinweis" name="hinweis" rows="4" maxlength="@Grenzen.Hinweis">@Model.Schlusshinweis</textarea>
-                    </div>
-                }
-            </div>
-            <div class="fuss">
-                <label class="minuten">Minuten heute <input name="minuten" type="number" min="1" max="@Zeiten.MinutenHoechstens" value="@(Model.Minuten ?? gelaufen)" data-eigen="@(Model.Minuten is null ? null : "ja")"></label>
-                <input type="hidden" name="ausUhr" value="@gelaufen">
-                <div class="knoepfe">
-                    @if (offen) {
-                        <button name="erledigt" value="false">Nur speichern</button>
-                        <button name="erledigt" value="true" class="haupt">Erledigt</button>
-                    } else {
-                        <button name="erledigt" value="false">Speichern</button>
-                    }
-                </div>
-            </div>
-        </form>
 
         <section class="verlaufsteil">
             <h2>Verlauf</h2>
@@ -137,6 +143,9 @@
                     <li><span class="zeit">@Ansicht.Zeit(v.Um)</span><span>@v.Text</span></li>
                 }
             </ol>
+            @if (!string.IsNullOrWhiteSpace(e.Notiz)) {
+                <blockquote><small>Deine Notiz, nur für dich</small>@e.Notiz</blockquote>
+            }
             @if (m.Hinweis is not null) {
                 <blockquote><small>Dein Hinweis an den Kunden</small>@m.Hinweis</blockquote>
             }

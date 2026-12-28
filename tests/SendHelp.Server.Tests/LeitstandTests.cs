@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using SendHelp.Server.Alarm;
 using SendHelp.Vertrag;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace SendHelp.Server.Tests;
 
 /// <summary>Leitstand, Uhr, selbst angelegte Meldungen, Suche und das Warten auf Änderungen.</summary>
-public sealed class LeitstandTests : Webtest {
+public sealed partial class LeitstandTests : Webtest {
     private T Dienst<T>() where T : notnull => _dienst.Services.GetRequiredService<T>();
 
     private async Task<string> Text(string seite) => WebUtility.HtmlDecode(await _browser.GetStringAsync(seite));
@@ -90,6 +91,42 @@ public sealed class LeitstandTests : Webtest {
         Assert.Equal(uhrBleibt, Dienst<Uhren>().Stand(id) is not null);
         Assert.Equal("Notiz", Dienst<Meldungen>().Einzelheiten(id)!.Notiz);
     }
+
+    [Fact]
+    public async Task ErledigtKlapptDieNotizAufUndBeiFehlernBleibtSieOffen() {
+        var (_, id) = await Meldung();
+        await Angemeldet();
+        var seite = $"/meldung/{id}";
+        const string Zu = "<details class=\"menue abschliessen\">", Offen = "<details class=\"menue abschliessen\" open=\"open\">";
+        Assert.Contains(Zu, await Text(seite), StringComparison.Ordinal);
+        Assert.DoesNotContain("Deine Notiz", await Text(seite), StringComparison.Ordinal);
+
+        var fehler = await Absenden(_browser, seite, seite + "?handler=Abschliessen", ("notiz", "Patrone leer"), ("minuten", "0"), ("erledigt", "true"));
+        var text = await fehler.Content.ReadAsStringAsync();
+        Assert.Contains(Offen, text, StringComparison.Ordinal);
+        Assert.Contains("Patrone leer</textarea>", text, StringComparison.Ordinal);
+
+        // Zwischendurch gespeichert: Die Notiz steht im Verlauf, das Menü ist wieder zu.
+        var gespeichert = await Absenden(_browser, seite, seite + "?handler=Abschliessen", ("notiz", "Patrone leer"), ("erledigt", "false"));
+        Assert.Equal(seite, gespeichert.Headers.Location!.OriginalString);
+        text = await Text(seite);
+        Assert.Contains(Zu, text, StringComparison.Ordinal);
+        Assert.Contains("Deine Notiz, nur für dich</small>Patrone leer", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Neue Regeln sollen die Maße vom Anfang der Datei nehmen, damit die Seiten nicht wieder auseinanderlaufen.</summary>
+    [Fact]
+    public async Task SchriftAbstaendeUndEckenKommenNurAusDenFestenMassen() {
+        var css = await _browser.GetStringAsync("/uebersicht.css");
+        var regeln = css[css.IndexOf('}', StringComparison.Ordinal)..];
+        var lose = LosesMass().Matches(regeln).Select(m => m.Value).Where(m => !m.Contains("clamp", StringComparison.Ordinal));
+        Assert.Empty(lose);
+        Assert.True(regeln.Split("var(--a").Length > 100); // Sonst prüft der Ausdruck eine leere Datei.
+    }
+
+    // 11px gehört zur Zeichenfläche der Diagramme, 18px ist die Grundgröße auf großen Anzeigen, 2px, 1rem und 50% sind Striche, Zähler und Punkte.
+    [GeneratedRegex(@"(?<![\w-])(font-size: (?!11px|18px)[\d.]|font: \d+ [\d.]|font: [\d.]+(rem|px)|border-radius: (?!0|2px|1rem|50%)[\d.]|(padding|margin|gap)(-[a-z-]+)?: [^;}]*(?<![\w-])[\d.]+(rem|px)[^;}]*)[^;}]*")]
+    private static partial Regex LosesMass();
 
     [Fact]
     public async Task ImEmpfaengerErledigtTraegtDieGelaufeneZeitEin() {

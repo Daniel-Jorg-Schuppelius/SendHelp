@@ -8,6 +8,8 @@
 }
 <div class="kopf">
     <h1>@(Model.Offen ? "Noch nicht abgerechnet" : $"Zeiten im {Ansicht.Monat(Model.Monat)}")</h1>
+</div>
+<div class="filter">
     <nav class="reiter" aria-label="Zeitraum">
         <a href="/zeiten@(Model.Auswahl(Model.Monat.AddMonths(-1), false, Model.Kunde))">Voriger Monat</a>
         <a href="/zeiten@(Model.Auswahl(new DateOnly(Ansicht.Heute.Year, Ansicht.Heute.Month, 1), false, Model.Kunde))" aria-current="@(!Model.Offen && Model.IstAktuell ? "page" : null)">Dieser Monat</a>
@@ -16,8 +18,6 @@
         }
         <a href="/zeiten@(Model.Auswahl(null, true, Model.Kunde))" aria-current="@(Model.Offen ? "page" : null)">Nicht abgerechnet</a>
     </nav>
-</div>
-<div class="filter">
     <form method="get" action="/zeiten" class="reihe" data-sofort>
         @if (Model.Offen) {<input type="hidden" name="offen" value="true">} else {<input type="hidden" name="monat" value="@ZeitenModel.Kurz(Model.Monat)">}
         <select name="kunde" aria-label="Kunde">

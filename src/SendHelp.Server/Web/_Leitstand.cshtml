@@ -12,7 +12,7 @@
 <section id="liste" class="spalte" aria-label="Meldungen">
     <div class="spaltenkopf">
         <h1>@(Model.Offene.Count == 0 ? "Nichts offen" : $"{Model.Offene.Count} offen")@if (ueberfaellig.Count > 0) {<span class="fehler">@(ueberfaellig.Count == 1 ? "1 Rückruf" : $"{ueberfaellig.Count} Rückrufe") überfällig</span>}</h1>
-        <a class="knopf" href="/neu">Neue Meldung</a>
+        <a class="knopf @(Model.Einzeln is null ? "haupt" : null)" href="/neu">Neue Meldung</a>
     </div>
     @if (Model.Stoerungen.Count > 0) {
         <a class="stoerung" href="/verwaltung">@foreach (var s in Model.Stoerungen) {<span><b>@s.Name:</b> @s.Text@(s.Um is { } um ? $" ({Ansicht.Zeit(um)})" : "")</span>}</a>
