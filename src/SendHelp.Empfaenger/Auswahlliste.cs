@@ -2,27 +2,27 @@ using SendHelp.Vertrag;
 
 namespace SendHelp.Empfaenger;
 
-/// <summary>Je Meldung drei Zeilen: Kunde und Uhrzeit, Computer und Abgleichnummer, Anfang der Meldung.</summary>
-internal sealed class Gespraechsliste : ListBox, IThemedControl {
+/// <summary>Alle offenen Meldungen. Je Meldung drei Zeilen: Kunde und Eingang, Anfang der Meldung, Stand und Computer.</summary>
+internal sealed class Auswahlliste : ListBox, IThemedControl {
     private static readonly Font KundeSchrift = Dpi.Font("Segoe UI Semibold", 9.75F);
     private const TextFormatFlags Zeile = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
         | TextFormatFlags.PreserveGraphicsTranslateTransform; // Sonst landet im Zwischenbild nur die erste Zeile an der richtigen Stelle.
     private bool _fuellt;
 
-    /// <summary>Der Betreuer hat ein anderes Gespräch gewählt.</summary>
+    /// <summary>Der Betreuer hat eine andere Meldung gewählt.</summary>
     public event Action<BetreuerMeldung>? Gewaehlt;
 
     // ToString() liest die Sprachausgabe vor.
     private sealed record Eintrag(BetreuerMeldung Meldung) {
-        public override string ToString() => $"{(Meldung.AntwortUm is null ? "" : "Neue Antwort, ")}{Meldung.Kunde}, {Meldung.Rechner}, {Meldung.Abgleichnummer}, {Meldung.Text}";
+        public override string ToString() => $"{Meldungstext.Stand(Meldung)}, {Meldung.Kunde}, {Meldung.Rechner}, {Meldung.Text}";
     }
 
-    public Gespraechsliste() {
+    public Auswahlliste() {
         DrawMode = DrawMode.OwnerDrawFixed;
         ItemHeight = Dpi.S(68);
         BorderStyle = BorderStyle.None;
         IntegralHeight = false;
-        AccessibleName = "Gespräche";
+        AccessibleName = "Offene Meldungen";
         ApplyTheme();
     }
 
@@ -33,8 +33,8 @@ internal sealed class Gespraechsliste : ListBox, IThemedControl {
         }
     }
 
-    public void Zeigen(IReadOnlyList<BetreuerMeldung> gespraeche, Guid? gewaehlt) {
-        var neu = gespraeche.Select(m => new Eintrag(m)).ToArray();
+    public void Zeigen(IReadOnlyList<BetreuerMeldung> meldungen, Guid? gewaehlt) {
+        var neu = meldungen.Select(m => new Eintrag(m)).ToArray();
         if (!neu.Select(Sichtbares).SequenceEqual(Items.Cast<Eintrag>().Select(Sichtbares))) {
             var oben = TopIndex;
             _fuellt = true;
@@ -62,7 +62,7 @@ internal sealed class Gespraechsliste : ListBox, IThemedControl {
         _fuellt = false;
     }
 
-    private static (Guid, string, bool) Sichtbares(Eintrag e) => (e.Meldung.Id, ListenFenster.Zeit(ChatSeite.Zuletzt(e.Meldung)), e.Meldung.AntwortUm is null);
+    private static (Guid, string, string) Sichtbares(Eintrag e) => (e.Meldung.Id, Meldungstext.Zeit(e.Meldung.EingegangenUm), Meldungstext.Stand(e.Meldung));
 
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
@@ -93,16 +93,23 @@ internal sealed class Gespraechsliste : ListBox, IThemedControl {
             using var linie = new Pen(AppTheme.TableLine);
             g.DrawLine(linie, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
         }
-        var innen = Rectangle.Inflate(e.Bounds, -Dpi.S(10), 0);
-        var ungelesen = m.AntwortUm is not null;
+        if (Meldungsliste.Wartet(m)) {
+            using var streifen = new SolidBrush(Meldungstext.Farbe(m));
+            g.FillRectangle(streifen, e.Bounds.Left, e.Bounds.Top + Dpi.S(8), Dpi.S(3), e.Bounds.Height - Dpi.S(16));
+        }
+        var innen = Rectangle.Inflate(e.Bounds, -Dpi.S(12), 0);
         var leise = gewaehlt ? AppTheme.Blend(AppTheme.Text, grund, 0.75f) : AppTheme.SubtleText;
-        var zeit = ungelesen ? $"neu, {ListenFenster.Zeit(ChatSeite.Zuletzt(m))}" : ListenFenster.Zeit(ChatSeite.Zuletzt(m));
-        var breite = TextRenderer.MeasureText(g, zeit, Ui.BaseFont, Size.Empty, Zeile & ~TextFormatFlags.EndEllipsis).Width;
-        TextRenderer.DrawText(g, zeit, Ui.BaseFont, new Rectangle(innen.Right - breite, innen.Top + Dpi.S(8), breite, Dpi.S(18)), ungelesen ? AppTheme.Warning : leise, Zeile);
-        TextRenderer.DrawText(g, m.Kunde, KundeSchrift, new Rectangle(innen.Left, innen.Top + Dpi.S(7), innen.Width - breite - Dpi.S(8), Dpi.S(18)), AppTheme.Text, Zeile);
-        TextRenderer.DrawText(g, m.Rechner is null ? m.Abgleichnummer : $"{m.Rechner}, {m.Abgleichnummer}", Ui.BaseFont,
-            new Rectangle(innen.Left, innen.Top + Dpi.S(26), innen.Width, Dpi.S(17)), leise, Zeile);
-        TextRenderer.DrawText(g, m.Text.ReplaceLineEndings(" "), Ui.BaseFont, new Rectangle(innen.Left, innen.Top + Dpi.S(44), innen.Width, Dpi.S(17)), AppTheme.Text, Zeile);
+        Paar(g, innen, Dpi.S(7), m.Kunde, KundeSchrift, AppTheme.Text, Meldungstext.Zeit(m.EingegangenUm), leise);
+        TextRenderer.DrawText(g, m.Text.ReplaceLineEndings(" "), Ui.BaseFont, new Rectangle(innen.Left, innen.Top + Dpi.S(26), innen.Width, Dpi.S(17)), AppTheme.Text, Zeile);
+        var farbe = Meldungstext.Farbe(m);
+        Paar(g, innen, Dpi.S(44), Meldungstext.Stand(m), Ui.BaseFont, farbe == AppTheme.SubtleText ? leise : farbe, m.Rechner ?? "", leise);
         puffer.Render();
+    }
+
+    /// <summary>Links der wichtige Text, rechts der kurze. Wird es eng, bekommt der rechte höchstens die Hälfte.</summary>
+    private static void Paar(Graphics g, Rectangle innen, int oben, string links, Font schrift, Color farbe, string rechts, Color rechtsFarbe) {
+        var breite = Math.Min(innen.Width / 2, TextRenderer.MeasureText(g, rechts, Ui.BaseFont, Size.Empty, Zeile & ~TextFormatFlags.EndEllipsis).Width);
+        TextRenderer.DrawText(g, rechts, Ui.BaseFont, new Rectangle(innen.Right - breite, innen.Top + oben, breite, Dpi.S(18)), rechtsFarbe, Zeile);
+        TextRenderer.DrawText(g, links, schrift, new Rectangle(innen.Left, innen.Top + oben, innen.Width - breite - Dpi.S(8), Dpi.S(18)), farbe, Zeile);
     }
 }

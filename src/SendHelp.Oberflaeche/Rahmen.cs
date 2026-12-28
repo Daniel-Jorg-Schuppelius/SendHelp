@@ -23,13 +23,15 @@ internal abstract class Seite : ScrollHostPanel {
 
 /// <summary>Die Teile, aus denen in DataSend und DataClean jede Seite besteht.</summary>
 internal static class Rahmen {
-    /// <summary>Kleine Zeile, große Zeile, Unterzeile.</summary>
-    public static (Label Oben, Label Gross, Label Unten) Seitenkopf(Control seite, string oben, string gross, string unten) {
-        var kopf = (Ui.Label(seite, oben, 20, 14, 767), Ui.Label(seite, gross, 16, 32, 771), Ui.Label(seite, unten, 21, 80, 766, subtle: true));
-        (kopf.Item1.Font, kopf.Item1.Height) = (Ui.HeaderFont, 20);
-        (kopf.Item2.Font, kopf.Item2.Height) = (Ui.HeroFont, 48);
-        (kopf.Item3.Font, kopf.Item3.Height) = (Ui.SubtitleFont, 22);
-        kopf.Item1.Anchor = kopf.Item2.Anchor = kopf.Item3.Anchor = Ui.AnchorTop;
+    /// <summary>Unter dem Seitenkopf beginnt der Inhalt.</summary>
+    public const int Kopfhoehe = 82;
+
+    /// <summary>Überschrift und Unterzeile, auf jeder Seite gleich.</summary>
+    public static (Label Titel, Label Unterzeile) Seitenkopf(Control seite, string titel, string unterzeile) {
+        var kopf = (Ui.Label(seite, titel, 19, 14, 768), Ui.Label(seite, unterzeile, 21, 48, 766, subtle: true));
+        (kopf.Item1.Font, kopf.Item1.Height) = (Ui.SeitenFont, 34);
+        (kopf.Item2.Font, kopf.Item2.Height) = (Ui.SubtitleFont, 22);
+        kopf.Item1.Anchor = kopf.Item2.Anchor = Ui.AnchorTop;
         return kopf;
     }
 

@@ -82,6 +82,10 @@ namespace SendHelp.Oberflaeche {
                     fill = AppTheme.Danger; hover = AppTheme.DangerHover;
                     border = AppTheme.InputBorder; fore = AppTheme.Error;
                     break;
+                case ButtonKind.Selected:
+                    fill = AppTheme.NavSelected; hover = AppTheme.NavSelected;
+                    border = AppTheme.Accent; fore = AppTheme.Text;
+                    break;
                 default:
                     fill = AppTheme.Secondary; hover = AppTheme.SecondaryHover;
                     border = AppTheme.SecondaryBorder; fore = AppTheme.Text;

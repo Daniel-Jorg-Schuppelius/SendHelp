@@ -6,6 +6,7 @@ namespace SendHelp.Oberflaeche {
     internal static class Ui {
         public static readonly Font BaseFont = Dpi.Font("Segoe UI", 9F);
         public static readonly Font PageTitleFont = Dpi.Font("Segoe UI Semibold", 13F);
+        public static readonly Font SeitenFont = Dpi.Font("Segoe UI Semibold", 16F);
         public static readonly Font HeroFont = Dpi.Font("Segoe UI Semibold", 24F);
         public static readonly Font HeaderFont = Dpi.Font("Segoe UI Semibold", 10F);
         public static readonly Font SubtitleFont = Dpi.Font("Segoe UI", 9.5F);

@@ -1,4 +1,4 @@
-namespace SendHelp.Empfaenger;
+namespace SendHelp.Oberflaeche;
 
 /// <summary>Gestalteter Text zum Lesen, Markieren und Kopieren. Adressen darin sind bewusst nicht anklickbar, der Text stammt vom Kunden.</summary>
 internal abstract class Lesefeld : RichTextBox, IThemedControl {
@@ -50,6 +50,16 @@ internal abstract class Lesefeld : RichTextBox, IThemedControl {
         SelectionTabs = haengend > 0 ? [links + haengend] : [];
         (SelectionFont, SelectionColor) = (schrift, farbe);
         SelectedText = text + "\n";
+    }
+
+    /// <summary>Links leise der Name, ab der Spalte der Wert. Bricht der Wert um, bleibt er in seiner Spalte.</summary>
+    protected void Absatz(string name, string wert, Font schrift, int spalte) {
+        Select(TextLength, 0);
+        (SelectionIndent, SelectionRightIndent, SelectionHangingIndent, SelectionTabs) = (0, 0, spalte, [spalte]);
+        (SelectionFont, SelectionColor) = (schrift, AppTheme.SubtleText);
+        SelectedText = name;
+        (SelectionFont, SelectionColor) = (schrift, AppTheme.Text);
+        SelectedText = wert + "\n";
     }
 
     protected override void OnHandleCreated(EventArgs e) {

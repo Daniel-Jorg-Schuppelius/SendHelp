@@ -9,7 +9,9 @@ namespace SendHelp.Oberflaeche {
     public enum ButtonKind {
         Primary,
         Secondary,
-        Danger
+        Danger,
+        /// <summary>Die getroffene Wahl unter mehreren Knöpfen. Kräftiges Blau bleibt dem nächsten Schritt vorbehalten.</summary>
+        Selected
     }
 
     /// <summary>Semantische Farbtöne für Icons, Kennzahlen und Hinweiszeilen.</summary>

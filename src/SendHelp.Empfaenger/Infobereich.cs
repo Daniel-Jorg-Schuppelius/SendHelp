@@ -39,7 +39,7 @@ internal sealed partial class Infobereich : ApplicationContext {
         _symbol.BalloonTipClicked += (_, _) => {
             // Sonst wäre noch die alte Auswahl aktiv, und "Erledigt" träfe die falsche Meldung.
             if (_meldungen.Offene.FirstOrDefault(m => m.Id == _hinweisZu) is { } gemeint) {
-                if (gemeint.AntwortUm is not null && ChatSeite.Moeglich(gemeint)) {
+                if (gemeint.AntwortUm is not null && ChatAnsicht.Moeglich(gemeint)) {
                     _fenster.ChatOeffnen(gemeint);
                 } else {
                     _fenster.Zeigen(_meldungen.Offene, gemeint);
@@ -118,7 +118,7 @@ internal sealed partial class Infobereich : ApplicationContext {
             _ton.Hinweis();
             _hinweisZu = erste.Id;
             var (titel, text) = alarme.Hinweise.Count == 1
-                ? erste.Antwort is { } antwort ? ($"Antwort von {erste.Kunde}", Antworthinweis(erste.Text, antwort)) : ($"{erste.Kunde}: {ListenFenster.Dringlichkeitstext(erste.Dringlichkeit)}", Kurz(erste.Text))
+                ? erste.Antwort is { } antwort ? ($"Antwort von {erste.Kunde}", Antworthinweis(erste.Text, antwort)) : ($"{erste.Kunde}: {Meldungstext.Dringlich(erste.Dringlichkeit)}", Kurz(erste.Text))
                 : ("SendHelp", $"{alarme.Hinweise.Count} Meldungen warten auf eine Antwort.");
             _symbol.ShowBalloonTip(10_000, titel, text, ToolTipIcon.Info);
         }

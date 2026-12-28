@@ -120,8 +120,8 @@ public sealed class EmpfaengerTests {
         await platz.Melden(m);
         using var dienst = new Betreuerdienst(server.CreateClient(), server.Zugaenge.EmpfaengerAnlegen("Büro"));
         var danach = await dienst.SchreibenAsync(m.Id, new NeueNachricht(Guid.NewGuid(), "Welcher Drucker?"));
-        Assert.Equal([false, true], Gespraechsverlauf.Zeilen(danach).Select(z => z.Selbst));
-        Assert.EndsWith(", noch nicht beim Kunden", Gespraechsverlauf.Zeilen(danach)[1].Kopf, StringComparison.Ordinal);
+        Assert.Equal([false, true], ChatAnsicht.Blasen(danach).Select(z => z.Selbst));
+        Assert.EndsWith(", noch nicht beim Kunden", ChatAnsicht.Blasen(danach)[1].Kopf, StringComparison.Ordinal);
         Assert.Equal("PC-07", (await dienst.ComputerAsync(m.Id)).Rechner);
         Assert.Equal(HttpStatusCode.NotFound, (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(() => dienst.BildAsync(m.Id))).Status);
         await dienst.SetzenAsync(m.Id, new StatusAenderung(MeldungsStatus.Erledigt, null, null));
@@ -132,62 +132,117 @@ public sealed class EmpfaengerTests {
     [Fact]
     public void ChatBehaeltEntwuerfeJeMeldungUndEndetMitIhr() => Oberflaeche(() => {
         var (a, b) = (Neu(Dringlichkeit.Frage) with { Gespraech = [] }, Neu(Dringlichkeit.Stoert) with { Gespraech = [] });
-        using var chat = new ChatSeite((_, _) => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null));
+        using var chat = new ChatAnsicht(new Size(600, 400), (_, _) => Task.FromResult<string?>(null));
         var eingabe = chat.Controls.OfType<ThemedTextBox>().Single();
-        chat.Oeffnen(a);
+        chat.Zeigen(a);
         eingabe.Text = "Für a";
-        chat.Oeffnen(b);
+        chat.Zeigen(b);
         Assert.Equal("", eingabe.Text);
         eingabe.Text = "Für b";
-        chat.Oeffnen(a);
+        chat.Zeigen(a);
         Assert.Equal("Für a", eingabe.Text);
-        chat.Aktualisieren([a with { AntwortUm = Jetzt }, b]);
+        chat.Zeigen(a with { AntwortUm = Jetzt });
         Assert.Equal("Für a", eingabe.Text);
-        chat.Aktualisieren([a]); // b ist erledigt, sein Entwurf auch.
-        chat.Oeffnen(b);
+        chat.Aufraeumen([a]); // b ist erledigt, sein Entwurf auch.
+        chat.Zeigen(b);
         Assert.Equal("", eingabe.Text);
-        chat.Aktualisieren([a]);
-        Assert.NotSame(eingabe, chat.Eingabe); // Niemand kann mehr schreiben.
-        Assert.False(ChatSeite.Moeglich(Neu(Dringlichkeit.Frage)));
+        chat.Zeigen(Neu(Dringlichkeit.Frage)); // Selbst notiert: Niemand liest mit.
+        Assert.Null(chat.Eingabe);
     });
 
     [Fact]
-    public void GespraecheZeigenZuWelcherMeldungSieGehoeren() => Oberflaeche(() => {
-        Gespraechszeile Nachricht(int minute) => new(new Nachricht(1, Jetzt.AddMinutes(minute), false, "?"), null);
-        var alt = Neu(Dringlichkeit.Frage) with { Gespraech = [Nachricht(9)], Text = "Alt" };
-        var neuer = Neu(Dringlichkeit.Frage, minute: 5) with { Gespraech = [], Text = "Neuer", Rechner = "PC-07" };
-        var antwort = Neu(Dringlichkeit.Frage) with { Gespraech = [Nachricht(1)], AntwortUm = Jetzt.AddMinutes(2), Text = "Antwort" };
-        BetreuerMeldung[] offene = [neuer, Neu(Dringlichkeit.Stoert), alt, antwort]; // Die zweite ist selbst notiert.
-        Assert.Equal(["Antwort", "Alt", "Neuer"], ChatSeite.Gespraeche(offene).Select(m => m.Text));
-        Assert.StartsWith("Chat zur Meldung 1234, PC-07, eingegangen ", ChatSeite.Kopfzeile(neuer), StringComparison.Ordinal);
-        Assert.StartsWith("Chat zur Meldung 1234, eingegangen ", ChatSeite.Kopfzeile(alt), StringComparison.Ordinal);
-        Assert.Equal("Ja\nZur Meldung: Drucker druckt nicht", SendHelp.Empfaenger.Infobereich.Antworthinweis("Drucker\r\ndruckt nicht", "Ja"));
+    public void EineAnsichtZeigtDieGewaehlteMeldungUndUnterbrichtNiemandenBeimSchreiben() => Oberflaeche(() => {
+        var frage = Neu(Dringlichkeit.Frage) with { Gespraech = [], Text = "Frage", Rechner = "PC-07" };
+        var notiz = Neu(Dringlichkeit.Stoert) with { Text = "Notiz" };
+        var dringend = Neu(Dringlichkeit.Arbeitsunfaehig, minute: 5) with { Gespraech = [], Text = "Dringend" };
+        using var dienst = new Betreuerdienst(new HttpClient { BaseAddress = new Uri("http://localhost:9/") }, "x");
+        using var fenster = new ListenFenster("https://hilfe.example.org", dienst, (_, _) => Task.FromResult<string?>(null), (_, _) => Task.FromResult<string?>(null));
+        var liste = Alle(fenster).OfType<Auswahlliste>().Single();
+        var ansicht = Alle(fenster).OfType<MeldungAnsicht>().Single();
+        var eingabe = Alle(Alle(fenster).OfType<ChatAnsicht>().Single()).OfType<ThemedTextBox>().Single();
+        _ = (fenster.Handle, liste.Handle);
+        fenster.Zeigen([frage, notiz]);
+        Assert.Equal((frage.Id, 0), (ansicht.MeldungId!.Value, liste.SelectedIndex));
+        liste.SelectedIndex = 1;
+        Assert.Equal(notiz.Id, ansicht.MeldungId); // Auch selbst Notiertes steht in der Liste.
 
-        using var chat = new ChatSeite((_, _) => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null));
-        chat.Aktualisieren(offene);
-        Assert.Null(chat.MeldungId); // Von selbst öffnet sich nichts.
-        var liste = chat.Controls.OfType<CardPanel>().SelectMany(c => c.Controls.OfType<Gespraechsliste>()).Single();
-        _ = liste.Handle;
-        liste.SelectedIndex = 2;
-        Assert.Equal(neuer.Id, chat.MeldungId);
-        // Rutscht das Gespräch nach oben, bleibt es gewählt, und der neue Stand wechselt nichts.
-        chat.Aktualisieren([neuer with { AntwortUm = Jetzt.AddMinutes(20), Gespraech = [Nachricht(20)] }, alt, antwort]);
-        Assert.Equal((neuer.Id, 0), (chat.MeldungId!.Value, liste.SelectedIndex));
-        chat.Aktualisieren([alt, antwort]);
-        Assert.Equal((neuer.Id, -1), (chat.MeldungId!.Value, liste.SelectedIndex));
-        chat.Oeffnen(alt);
-        Assert.Equal(1, liste.SelectedIndex);
+        // Dringendes kommt nach vorn, die Auswahl wandert mit der Meldung, nicht mit der Zeile.
+        fenster.Zeigen([dringend, frage, notiz], dringend);
+        Assert.Equal((dringend.Id, 0), (ansicht.MeldungId!.Value, liste.SelectedIndex));
+        fenster.ChatOeffnen(frage);
+        eingabe.Text = "Ich schau mal";
+        fenster.Zeigen([dringend with { StatusUm = Jetzt.AddMinutes(9) }, notiz, frage], dringend);
+        Assert.Equal((frage.Id, 2, "Ich schau mal"), (ansicht.MeldungId!.Value, liste.SelectedIndex, eingabe.Text));
+
+        // Erledigt sie jemand anderes, bleibt der angefangene Text zum Kopieren stehen.
+        fenster.Zeigen([dringend, notiz]);
+        Assert.Equal((frage.Id, -1, "Ich schau mal", true), (ansicht.MeldungId!.Value, liste.SelectedIndex, eingabe.Text, eingabe.ReadOnly));
+        fenster.ChatOeffnen(dringend);
+        Assert.Equal((dringend.Id, "", false), (ansicht.MeldungId!.Value, eingabe.Text, eingabe.ReadOnly));
 
         // Jede Zeile zeigt ihren Text, nicht nur die oberste.
         using var bild = new Bitmap(liste.Width, liste.Height);
         liste.DrawToBitmap(bild, new Rectangle(Point.Empty, bild.Size));
         for (var i = 0; i < liste.Items.Count; i++) {
-            var zeile = Rectangle.Inflate(liste.GetItemRectangle(i), -2, -2);
-            var grund = bild.GetPixel(zeile.Left, zeile.Top);
-            var bunt = Enumerable.Range(zeile.Top, zeile.Height).Sum(y => Enumerable.Range(zeile.Left, zeile.Width).Count(x => bild.GetPixel(x, y) != grund));
-            Assert.True(bunt > 100, $"Zeile {i} ist leer.");
+            Assert.True(Bunt(bild, Rectangle.Inflate(liste.GetItemRectangle(i), -2, -2)) > 100, $"Zeile {i} ist leer.");
         }
     });
+
+    [Fact]
+    public void BlauIstNurDerNaechsteSchritt() => Oberflaeche(() => {
+        using var dienst = new Betreuerdienst(new HttpClient { BaseAddress = new Uri("http://localhost:9/") }, "x");
+        using var ansicht = new MeldungAnsicht(new Size(640, 600), "https://hilfe.example.org", dienst, (_, _) => Task.FromResult<string?>(null), (_, _) => Task.FromResult<string?>(null));
+        string[] Blau() => [.. Alle(ansicht).OfType<ThemedButton>().Where(k => k is { Kind: ButtonKind.Primary, Enabled: true }).Select(k => k.Text)];
+        var m = Neu(Dringlichkeit.Frage) with { Gespraech = [] };
+        ansicht.Zeigen(m);
+        Assert.Equal(["Gesehen"], Blau());
+        ansicht.Zeigen(m with { Status = MeldungsStatus.Gesehen, AntwortUm = Jetzt });
+        Assert.Equal(["Antwort gelesen"], Blau());
+        Alle(ansicht).OfType<ThemedTextBox>().Single().Text = "Danke";
+        Assert.Equal(["Senden"], Blau());
+    });
+
+    [Fact]
+    public void BlasenStehenJeAufIhrerSeiteUndZeigenIhrenText() => Oberflaeche(() => {
+        using var blasen = new Sprechblasen { Size = new Size(500, 300) };
+        _ = blasen.Handle;
+        blasen.Zeigen([new(false, "Muster, 09:00", "Der Drucker druckt nicht."), new(true, "Du, 09:05", "Welcher?")]);
+        using var bild = new Bitmap(500, 300);
+        blasen.DrawToBitmap(bild, new Rectangle(Point.Empty, bild.Size));
+        var liste = blasen.AccessibilityObject;
+        Assert.Equal((2, "Du, 09:05: Welcher?"), (liste.GetChildCount(), liste.GetChild(1)!.Name));
+        var lage = Enumerable.Range(0, 2).Select(i => blasen.RectangleToClient(liste.GetChild(i)!.Bounds)).ToArray();
+        Assert.Equal((0, 500), (lage[0].Left, lage[1].Right));
+        Assert.All(lage, l => Assert.True(Bunt(bild, Rectangle.Inflate(l, -10, -6)) > 100));
+        Assert.Equal("Ja\nZur Meldung: Drucker druckt nicht", SendHelp.Empfaenger.Infobereich.Antworthinweis("Drucker\r\ndruckt nicht", "Ja"));
+    });
+
+    [Fact]
+    public void DasNeuesteStehtGanzImBildAuchWennDasFensterKleinerWird() => Oberflaeche(() => {
+        using var fenster = new Form { ShowInTaskbar = false, Opacity = 0, StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ClientSize = new Size(763, 292) };
+        var seite = new Panel { Dock = DockStyle.Fill };
+        var blasen = new Sprechblasen { Size = new Size(763, 292), Anchor = Ui.AnchorAll };
+        seite.Size = blasen.Size;
+        seite.Controls.Add(blasen);
+        fenster.Controls.Add(seite);
+        fenster.Show();
+        // Die letzte Nachricht passt erst in eine Zeile und braucht im schmaleren Fenster zwei.
+        blasen.Zeigen([new(true, "a", "Eins"), new(false, "b", "Zwei"), new(true, "c", "Drei"),
+            new(false, "d", "Danke. Hast du den Toner schon einmal herausgenommen und wieder eingesetzt?")]);
+        seite.Visible = false;
+        fenster.ClientSize = new Size(500, 197);
+        seite.Visible = true;
+        Application.DoEvents();
+        Assert.Equal(blasen.Height, blasen.RectangleToClient(blasen.AccessibilityObject.GetChild(3)!.Bounds).Bottom);
+    });
+
+    private static IEnumerable<Control> Alle(Control c) => c.Controls.Cast<Control>().SelectMany(x => Alle(x).Prepend(x));
+
+    /// <summary>So viele Bildpunkte unterscheiden sich vom Grund.</summary>
+    private static int Bunt(Bitmap bild, Rectangle flaeche) {
+        var grund = bild.GetPixel(flaeche.Left, flaeche.Top);
+        return Enumerable.Range(flaeche.Top, flaeche.Height).Sum(y => Enumerable.Range(flaeche.Left, flaeche.Width).Count(x => bild.GetPixel(x, y) != grund));
+    }
 
     private static void Oberflaeche(Action test) {
         Exception? fehler = null;
