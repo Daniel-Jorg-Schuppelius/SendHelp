@@ -92,7 +92,7 @@ public sealed class RueckfragenTests : Webtest {
         await Angemeldet();
         Assert.Equal(HttpStatusCode.Conflict, (await Antworten(platz, id, "Hallo")).StatusCode);
         await Fragen(id, "Welcher?");
-        var fremder = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Anderer"));
+        var fremder = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Anderer"));
         Assert.Equal(HttpStatusCode.NotFound, (await Antworten(fremder, id, "Hallo")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await fremder.GetAsync($"/api/v1/meldungen/{id}?bekannt=1")).StatusCode);
         Assert.Null(Assert.Single(Meldungen.Gespraech(id)).AngekommenUm);
@@ -210,7 +210,7 @@ public sealed class RueckfragenTests : Webtest {
 
     [Fact]
     public async Task EmpfaengerBekommtComputerUndBild() {
-        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Praxis"));
+        var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Praxis"));
         var empfaenger = _dienst.Empfaenger();
         var mit = _dienst.Meldung() with {
             Diagnose = System.Text.Json.JsonSerializer.SerializeToElement(new Diagnose([
@@ -236,7 +236,7 @@ public sealed class RueckfragenTests : Webtest {
 
         var bild = $"/api/v1/betreuer/meldungen/{mit.Id}/bild";
         Assert.Equal(HttpStatusCode.NotFound, (await empfaenger.GetAsync(bild)).StatusCode);
-        Meldungen.ScreenshotSpeichern(_dienst.Zugaenge.ArbeitsplatzZu(platz.DefaultRequestHeaders.Authorization!.Parameter!)!, mit.Id, "image/png", [1, 2, 3]);
+        Meldungen.ScreenshotSpeichern(_dienst.Arbeitsplaetze.ZumSchluessel(platz.DefaultRequestHeaders.Authorization!.Parameter!)!, mit.Id, "image/png", [1, 2, 3]);
         Assert.Equal([1, 2, 3], await empfaenger.GetByteArrayAsync(bild));
         foreach (var pfad in new[] { bild, $"/api/v1/betreuer/meldungen/{mit.Id}/computer" }) {
             Assert.Equal(HttpStatusCode.Unauthorized, (await platz.GetAsync(pfad)).StatusCode);
@@ -252,7 +252,7 @@ public sealed class RueckfragenTests : Webtest {
         var (platz, id) = await Meldung();
         Meldungen.Nachfragen(id, Guid.NewGuid(), "Geheim gefragt");
         await Antworten(platz, id, "Geheim geantwortet").Lesen<MeldungAuskunft>();
-        _dienst.Zugaenge.KundeLoeschen("Muster & Söhne");
+        _dienst.Zugangsloeschung.KundeLoeschen("Muster & Söhne");
         Assert.Empty(Meldungen.Gespraech(id));
     }
 }

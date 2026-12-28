@@ -89,14 +89,14 @@ public sealed class EmpfaengerTests {
     [Fact]
     public async Task HoltMeldungMitAnyDeskZielUndAntwortetGegenDenEchtenDienst() {
         using var server = new Testdienst();
-        using var platz = await server.Arbeitsplatz(server.Zugaenge.KundeAnlegen("Muster GmbH"));
+        using var platz = await server.Arbeitsplatz(server.Kundencodes.KundeAnlegen("Muster GmbH"));
         var m = server.Meldung(Dringlichkeit.Arbeitsunfaehig) with {
             Diagnose = JsonSerializer.SerializeToElement(new Vertrag.Diagnose([new(DiagnoseSchluessel.Fernwartung, "Fernwartung",
                 [new("AnyDesk", "1 234 567 890"), new("AnyDesk, Alias", "pc7@ad"), new("Böse", "123 456 789 & calc")])]), JsonSerializerOptions.Web),
         };
         await platz.Melden(m);
 
-        using var dienst = new Betreuerdienst(server.CreateClient(), server.Zugaenge.EmpfaengerAnlegen("Büro"));
+        using var dienst = new Betreuerdienst(server.CreateClient(), server.Empfaengerzugaenge.Anlegen("Büro"));
         var liste = new Meldungsliste();
         Assert.True(liste.Uebernehmen(await dienst.SeitAsync(0)));
         var ziel = Assert.Single(Assert.Single(liste.Offene).AnyDesk);
@@ -108,17 +108,17 @@ public sealed class EmpfaengerTests {
         Assert.Equal(HttpStatusCode.Conflict, (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(
             () => dienst.SetzenAsync(m.Id, new StatusAenderung(MeldungsStatus.Gesehen, null, null)))).Status);
 
-        server.Zugaenge.EmpfaengerSperren("Büro");
+        server.Empfaengerzugaenge.Sperren("Büro");
         Assert.Equal(HttpStatusCode.Unauthorized, (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(() => dienst.SeitAsync(0))).Status);
     }
 
     [Fact]
     public async Task ChattetUndLiestComputerGegenDenEchtenDienst() {
         using var server = new Testdienst();
-        using var platz = await server.Arbeitsplatz(server.Zugaenge.KundeAnlegen("Muster GmbH"));
+        using var platz = await server.Arbeitsplatz(server.Kundencodes.KundeAnlegen("Muster GmbH"));
         var m = server.Meldung();
         await platz.Melden(m);
-        using var dienst = new Betreuerdienst(server.CreateClient(), server.Zugaenge.EmpfaengerAnlegen("Büro"));
+        using var dienst = new Betreuerdienst(server.CreateClient(), server.Empfaengerzugaenge.Anlegen("Büro"));
         var danach = await dienst.SchreibenAsync(m.Id, new NeueNachricht(Guid.NewGuid(), "Welcher Drucker?"));
         Assert.Equal([false, true], ChatAnsicht.Blasen(danach).Select(z => z.Selbst));
         Assert.EndsWith(", noch nicht beim Kunden", ChatAnsicht.Blasen(danach)[1].Kopf, StringComparison.Ordinal);

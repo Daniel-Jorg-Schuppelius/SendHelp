@@ -36,7 +36,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 var datenbankpfad = Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Datenbank"] ?? "daten/sendhelp.db");
 builder.Services.AddSingleton(new Datenbank(datenbankpfad));
 builder.Services.AddSingleton<Anmeldung>();
-builder.Services.AddSingleton<Zugaenge>();
+builder.Services.AddSingleton<Kundencodes>();
+builder.Services.AddSingleton<Geraete>();
+builder.Services.AddSingleton<Arbeitsplaetze>();
+builder.Services.AddSingleton<Empfaengerzugaenge>();
+builder.Services.AddSingleton<Zugangsloeschung>();
 builder.Services.AddSingleton<Meldungen>();
 builder.Services.AddSingleton<Kunden>();
 builder.Services.AddSingleton<Zeiten>();
@@ -84,7 +88,7 @@ builder.Services.AddRateLimiter(o => {
 builder.Services.AddRazorPages(o => {
     o.RootDirectory = "/Web";
     o.Conventions.AuthorizeFolder("/");
-    o.Conventions.AllowAnonymousToPage("/Anmelden");
+    o.Conventions.AllowAnonymousToPage("/Anmeldung/Anmelden");
 });
 builder.Services.AddAuthentication(Sitzung.Schema).AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, Sitzung>(Sitzung.Schema, null);
 builder.Services.AddAuthorization();
@@ -111,8 +115,7 @@ if (args is ["testanruf" or "testmail"]) {
         app.Services.GetRequiredService<IMailversand>(), Console.Out);
 }
 if (args is [var befehl, ..] && !befehl.StartsWith('-')) {
-    return Verwaltung.Ausfuehren(args, app.Services.GetRequiredService<Zugaenge>(),
-        app.Services.GetRequiredService<Anmeldung>(), Console.Out);
+    return Verwaltung.Ausfuehren(args, app.Services, Console.Out);
 }
 
 // Hinter dem Proxy käme sonst jede Anfrage von 127.0.0.1, und alle teilten sich eine Grenze.

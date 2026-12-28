@@ -1,0 +1,11 @@
+@* Steht unter dem Gespräch, auch wenn noch nichts geschrieben wurde. *@
+@model Einzelansicht
+<form method="post" asp-page="/Meldungen/Meldung" asp-page-handler="Rueckfrage" asp-route-id="@Model.Einzelheiten.Meldung.Id" id="rueckfrage">
+    <input type="hidden" name="kennung" value="@Guid.NewGuid()">
+    <div class="textfeld">
+        <label for="rueckfragetext">Nachricht an den Kunden</label>
+        <partial name="_Bausteine" model="Model.Antworten" />
+        <textarea id="rueckfragetext" name="text" rows="2" maxlength="@Grenzen.Nachricht" required>@Model.Rueckfrage</textarea>
+    </div>
+    <button>Senden</button>
+</form>

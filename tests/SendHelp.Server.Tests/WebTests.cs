@@ -208,7 +208,7 @@ public sealed partial class WebTests : Webtest {
         Assert.Contains("Nichts offen", await _browser.GetStringAsync("/"), StringComparison.Ordinal);
         Assert.Contains("Outlook", await _browser.GetStringAsync("/meldungen?alle=true&kunde=1"), StringComparison.Ordinal);
         Assert.Contains("Nichts offen", await _browser.GetStringAsync("/meldungen"), StringComparison.Ordinal);
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         Assert.DoesNotContain("Outlook", await _browser.GetStringAsync("/meldungen?alle=true&kunde=2"), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await _browser.GetAsync("/meldungen?kunde=99")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _browser.GetAsync($"/meldung/{Guid.NewGuid()}")).StatusCode);
@@ -218,7 +218,7 @@ public sealed partial class WebTests : Webtest {
     public async Task ArbeitsplatzLaesstSichSperrenUndFreigeben() {
         var (platz, _) = await Meldung();
         await Angemeldet();
-        var nummer = Assert.Single(_dienst.Zugaenge.Arbeitsplaetze()).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var nummer = Assert.Single(_dienst.Arbeitsplaetze.Liste()).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await Absenden(_browser, "/kunden/1/einstellungen", "/kunden/1/einstellungen?handler=Sperren", ("platz", nummer), ("sperren", "true"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await platz.GetAsync("/api/v1/info")).StatusCode);
         await Absenden(_browser, "/kunden/1/einstellungen", "/kunden/1/einstellungen?handler=Sperren", ("platz", nummer), ("sperren", "false"));

@@ -16,7 +16,7 @@
             @if (kurz) {
                 <a class="stelle text" href="/meldung/@m.Id" data-oeffnen>@m.Text</a>
             } else {
-                <span class="wer"><a class="stelle" asp-page="/Meldung" asp-route-id="@m.Id"><b>@m.Kunde</b></a> <span class="leise">@geraet</span></span>
+                <span class="wer"><a class="stelle" asp-page="/Meldungen/Meldung" asp-route-id="@m.Id"><b>@m.Kunde</b></a> <span class="leise">@geraet</span></span>
             }
             <span class="was">
                 @if (!kurz) {<span class="text">@m.Text</span>}
@@ -28,7 +28,7 @@
             @if (!kurz && !fertig) {
                 <div class="knoepfe">
                     @if (neu || m is { Status: MeldungsStatus.Gesehen, BestaetigtPer: Weg.Telefon }) {
-                        <form class="k1" method="post" asp-page="/Index" asp-page-handler="Gesehen"><input type="hidden" name="id" value="@m.Id"><input type="hidden" name="zurueck" value="@hier"><button>Gesehen</button></form>
+                        <form class="k1" method="post" asp-page="/Meldungen/Index" asp-page-handler="Gesehen"><input type="hidden" name="id" value="@m.Id"><input type="hidden" name="zurueck" value="@hier"><button>Gesehen</button></form>
                     }
                     @if (telefon.Link is not null) {<a class="knopf k2" href="@telefon.Link" title="@telefon.Nummer">Anrufen</a>}
                     @if (Mailadresse.Link(m.Mail, m.Abgleichnummer) is { } mail) {<a class="knopf k3" href="@mail" title="@m.Mail">E-Mail</a>}

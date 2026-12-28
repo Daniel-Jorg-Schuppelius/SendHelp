@@ -35,7 +35,7 @@ public sealed class LoeschTests : IDisposable {
         return m.Id;
     }
 
-    private Task<HttpClient> Platz() => _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Muster"));
+    private Task<HttpClient> Platz() => _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Muster"));
 
     private bool Steht(string text) => Directory.GetFiles(Path.GetDirectoryName(_dienst.Datenbankpfad)!, "test.db*").Any(f => {
         using var datei = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -46,13 +46,13 @@ public sealed class LoeschTests : IDisposable {
 
     private (int Rueckgabe, string Text) Verwalten(params string[] befehl) {
         using var ausgabe = new StringWriter();
-        var rueckgabe = Verwaltung.Ausfuehren(befehl, _dienst.Zugaenge, _dienst.Services.GetRequiredService<Anmeldung>(), ausgabe);
+        var rueckgabe = Verwaltung.Ausfuehren(befehl, _dienst.Services, ausgabe);
         return (rueckgabe, ausgabe.ToString());
     }
 
     [Fact]
     public void ErfassteZeitenVerschwindenNachDreiJahren() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         var zeiten = _dienst.Services.GetRequiredService<Zeiten>();
         zeiten.Eintragen(1, null, new DateOnly(2027, 1, 11), 30, "Termin");
         Assert.Equal(0, Nach(1094).Zeiten);
@@ -61,7 +61,7 @@ public sealed class LoeschTests : IDisposable {
 
     [Fact]
     public void TermineVerschwindenNachEinemJahr() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         _dienst.Services.GetRequiredService<Termine>().Speichern(null, 1, null, _dienst.Uhr.Jetzt.UtcDateTime, 60, Terminart.VorOrt, "Titel", null);
         Assert.Equal(0, Nach(364).Termine);
         Assert.Equal(1, Nach(1).Termine);
@@ -151,21 +151,21 @@ public sealed class LoeschTests : IDisposable {
 
     [Fact]
     public async Task ArbeitsplatzBleibtSolangeErSichMeldet() {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var aktiv = await _dienst.Arbeitsplatz(code, "PC-AKTIV");
         await _dienst.Arbeitsplatz(code, "PC-ALT");
         _dienst.Uhr.Jetzt += TimeSpan.FromDays(200);
         (await aktiv.GetAsync("/api/v1/info")).EnsureSuccessStatusCode();
         Assert.Equal(new Geloescht(0, 0, 0, 0, 1), Nach(165));
-        Assert.Equal("PC-AKTIV", Assert.Single(_dienst.Zugaenge.Arbeitsplaetze()).Rechner);
+        Assert.Equal("PC-AKTIV", Assert.Single(_dienst.Arbeitsplaetze.Liste()).Rechner);
         (await aktiv.GetAsync("/api/v1/info")).EnsureSuccessStatusCode();
     }
 
     [Fact]
     public async Task PcVerschwindetErstOhneBenutzerUndOhneLebenszeichen() {
         async Task<string> Pc(string name) => (await _dienst.CreateClient().PostAsJsonAsync("/api/v1/geraete",
-            new GeraetAnmeldung(_dienst.Zugaenge.CodeAnlegen("Muster"), name)).Lesen<RegistrierungAntwort>()).Schluessel;
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+            new GeraetAnmeldung(_dienst.Kundencodes.Anlegen("Muster"), name)).Lesen<RegistrierungAntwort>()).Schluessel;
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         var (leer, _, benutzt) = (await Pc("PC-LEER"), await Pc("PC-WEG"), await Pc("PC-BENUTZT"));
         var anna = _dienst.MitSchluessel((await _dienst.CreateClient().PostAsJsonAsync("/api/v1/registrierung",
             new Registrierung(null, "PC-BENUTZT", "anna") { Geraet = benutzt }).Lesen<RegistrierungAntwort>()).Schluessel);
@@ -173,12 +173,12 @@ public sealed class LoeschTests : IDisposable {
         (await _dienst.MitSchluessel(leer).GetAsync("/api/v1/geraet")).EnsureSuccessStatusCode();
         (await anna.GetAsync("/api/v1/info")).EnsureSuccessStatusCode();
         Assert.Equal(new Geloescht(0, 0, 0, 0, Geraete: 1), Nach(165));
-        Assert.Equal(["PC-BENUTZT", "PC-LEER"], _dienst.Zugaenge.Geraete(1).Select(g => g.Rechner));
+        Assert.Equal(["PC-BENUTZT", "PC-LEER"], _dienst.Geraete.ZumKunden(1).Select(g => g.Rechner));
 
         var meldung = await Melden(anna);
-        Assert.True(_dienst.Zugaenge.GeraetLoeschen(_dienst.Zugaenge.Geraete(1)[0].Id));
+        Assert.True(_dienst.Zugangsloeschung.GeraetLoeschen(_dienst.Geraete.ZumKunden(1)[0].Id));
         Assert.Null(Meldungen.Einzelheiten(meldung));
-        Assert.Empty(_dienst.Zugaenge.Arbeitsplaetze());
+        Assert.Empty(_dienst.Arbeitsplaetze.Liste());
         Assert.Equal(HttpStatusCode.Unauthorized, (await anna.GetAsync("/api/v1/info")).StatusCode);
         Assert.Equal(0, Verwalten("kunde-loeschen", "Muster", "ja").Rueckgabe);
         Assert.False(Steht("PC-LEER"));
@@ -187,7 +187,7 @@ public sealed class LoeschTests : IDisposable {
     [Fact]
     public async Task KundeLoeschenNimmtAllesMitUndLaesstAndereInRuhe() {
         const string geheim = "UNVERWECHSELBARER-MELDUNGSTEXT";
-        var code = _dienst.Zugaenge.KundeAnlegen("Weg GmbH");
+        var code = _dienst.Kundencodes.KundeAnlegen("Weg GmbH");
         var weg = await _dienst.Arbeitsplatz(code, "PC-WEGDAMIT");
         var (offen, erledigt) = (await Melden(weg, geheim), await Melden(weg, geheim));
         (await _empfaenger.Setzen(erledigt, MeldungsStatus.Erledigt)).EnsureSuccessStatusCode();
@@ -195,7 +195,7 @@ public sealed class LoeschTests : IDisposable {
         var bleibt = await Melden(platz);
         var stand = (await _empfaenger.Liste()).Stand;
 
-        Assert.Equal(new Umfang(1, 2, 1), _dienst.Zugaenge.KundeUmfang("Weg GmbH"));
+        Assert.Equal(new Umfang(1, 2, 1), _dienst.Zugangsloeschung.KundeUmfang("Weg GmbH"));
         Assert.Contains("Noch nichts gelöscht", Verwalten("kunde-loeschen", "Weg GmbH").Text, StringComparison.Ordinal);
         Assert.NotNull(Meldungen.Einzelheiten(offen));
 
@@ -219,14 +219,14 @@ public sealed class LoeschTests : IDisposable {
 
     [Fact]
     public async Task ArbeitsplatzLoeschenLaesstDieAnderenDesKunden() {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var (weg, da) = (await _dienst.Arbeitsplatz(code, "PC-1"), await _dienst.Arbeitsplatz(code, "PC-2"));
         var (a, b) = (await Melden(weg), await Melden(da));
-        var nr = _dienst.Zugaenge.Arbeitsplaetze().Find(p => p.Rechner == "PC-1")!.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var nr = _dienst.Arbeitsplaetze.Liste().Find(p => p.Rechner == "PC-1")!.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Assert.Contains("PC-1", Verwalten("arbeitsplatz-loeschen", nr).Text, StringComparison.Ordinal);
-        Assert.Equal(2, _dienst.Zugaenge.Arbeitsplaetze().Count);
+        Assert.Equal(2, _dienst.Arbeitsplaetze.Liste().Count);
         Assert.Equal(0, Verwalten("arbeitsplatz-loeschen", nr, "ja").Rueckgabe);
-        Assert.Equal("PC-2", Assert.Single(_dienst.Zugaenge.Arbeitsplaetze()).Rechner);
+        Assert.Equal("PC-2", Assert.Single(_dienst.Arbeitsplaetze.Liste()).Rechner);
         Assert.Null(Meldungen.Einzelheiten(a));
         Assert.NotNull(Meldungen.Einzelheiten(b));
         Assert.Equal(1, Verwalten("arbeitsplatz-loeschen", "999").Rueckgabe);
@@ -238,8 +238,8 @@ public sealed class LoeschTests : IDisposable {
         using var dienst = new Testdienst();
         dienst.Einstellungen["Grenzwerte:AlarmeJeArbeitsplatz"] = dienst.Einstellungen["Grenzwerte:AlarmeJeKunde"] = "1000";
         var empfaenger = dienst.Empfaenger();
-        var weg = await dienst.Arbeitsplatz(dienst.Zugaenge.KundeAnlegen("Weg"));
-        var da = await dienst.Arbeitsplatz(dienst.Zugaenge.KundeAnlegen("Da"));
+        var weg = await dienst.Arbeitsplatz(dienst.Kundencodes.KundeAnlegen("Weg"));
+        var da = await dienst.Arbeitsplatz(dienst.Kundencodes.KundeAnlegen("Da"));
         var erwartet = new HashSet<Guid>();
         for (var i = 0; i < 250; i++) {
             var m = dienst.Meldung();
@@ -247,7 +247,7 @@ public sealed class LoeschTests : IDisposable {
             erwartet.Add(m.Id);
         }
         var stand = dienst.Services.GetRequiredService<Meldungen>().Seit(1_000).Stand; // Der Zähler selbst, ohne die Liste zu lesen.
-        dienst.Zugaenge.KundeLoeschen("Weg");
+        dienst.Zugangsloeschung.KundeLoeschen("Weg");
         var neu = dienst.Meldung();
         (await da.Melden(neu)).EnsureSuccessStatusCode();
         var erste = await empfaenger.Liste(stand);
@@ -322,7 +322,7 @@ public sealed class LoeschTests : IDisposable {
     [InlineData("PRAGMA user_version = 11")]
     [InlineData("PRAGMA user_version = 12")]
     public async Task BestehendeDatenbankWirdErweitertUndBehaeltIhreMeldungen(string zurueck) {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var id = await Melden(await _dienst.Arbeitsplatz(code));
         var datenbank = _dienst.Services.GetRequiredService<Datenbank>();
         using (var db = datenbank.Oeffnen()) {
@@ -373,7 +373,7 @@ public sealed class LoeschTests : IDisposable {
         Assert.Equal((erwartet, erwartet), (zeiten.Count, zeiten.Select(z => z.Kennung).Distinct().Count())); // Auch alte Zeiten bekommen eine eigene.
         _dienst.Services.GetRequiredService<Serien>().Beginnen(1, Takt.Monat, true, null);
         Assert.NotNull(_dienst.Services.GetRequiredService<Serien>().Lesen(1));
-        Assert.NotNull(_dienst.Zugaenge.KundeLoeschen("Neuer Name"));
+        Assert.NotNull(_dienst.Zugangsloeschung.KundeLoeschen("Neuer Name"));
         Assert.Null(Meldungen.Einzelheiten(id));
     }
 

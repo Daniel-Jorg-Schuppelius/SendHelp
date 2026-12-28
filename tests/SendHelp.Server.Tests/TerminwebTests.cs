@@ -24,7 +24,7 @@ public sealed class TerminwebTests : Webtest {
 
     [Fact]
     public async Task TerminOhneMeldungStehtInWocheLeitstandUndAkte() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
         Assert.Contains("value=\"2027-01-12T09:00\"", await Text("/termin?kunde=1"), StringComparison.Ordinal);
         var antwort = await Anlegen("2027-01-13T14:30", ("kunde", "1"), ("titel", "Neuer Drucker"), ("notiz", "Kabel mitnehmen"));
@@ -49,7 +49,7 @@ public sealed class TerminwebTests : Webtest {
     [InlineData("1", "quatsch", "60", "in den nächsten zwei Jahren")]
     [InlineData("1", "2027-01-13T14:30", "0", "Bitte eine Dauer wählen.")]
     public async Task FalscheEingabenWerdenErklaertUndNichtGespeichert(string kunde, string beginn, string minuten, string fehler) {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
         var antwort = await Absenden(_browser, "/termin", "/termin", ("kunde", kunde), ("beginn", beginn), ("minuten", minuten), ("titel", "Bleibt stehen"));
         var seite = WebUtility.HtmlDecode(await antwort.Content.ReadAsStringAsync());
@@ -60,7 +60,7 @@ public sealed class TerminwebTests : Webtest {
 
     [Fact]
     public async Task UeberschneidungFragtEinmalNach() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
         await Anlegen("2027-01-13T14:00", ("kunde", "1"));
         await Anlegen("2027-01-13T15:00", ("kunde", "1")); // Direkt danach ist keine Überschneidung.
@@ -120,7 +120,7 @@ public sealed class TerminwebTests : Webtest {
 
     [Fact]
     public async Task ErledigterTerminTraegtSeineZeitGenauEinmalEin() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
         await Anlegen("2027-01-11T10:10", ("kunde", "1"), ("titel", "Router"));
         Assert.Contains("in 10 Min.", await Text("/"), StringComparison.Ordinal);
@@ -179,12 +179,12 @@ public sealed class TerminwebTests : Webtest {
         var (_, id) = await Meldung();
         var termine = Dienst<Termine>();
         Assert.Null(termine.Speichern(null, 99, null, _dienst.Uhr.Jetzt.UtcDateTime, 60, Terminart.Telefon, null, null));
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         Assert.Null(termine.Speichern(null, 2, id, _dienst.Uhr.Jetzt.UtcDateTime, 60, Terminart.Telefon, null, null)); // Fremde Meldung.
         Assert.NotNull(termine.Speichern(null, 1, id, _dienst.Uhr.Jetzt.UtcDateTime, 60, Terminart.Telefon, null, null));
-        _dienst.Zugaenge.ArbeitsplatzLoeschen(1);
+        _dienst.Zugangsloeschung.ArbeitsplatzLoeschen(1);
         Assert.Null(Einziger().MeldungId);
-        Assert.Equal(1, _dienst.Zugaenge.KundeLoeschen("Muster & Söhne")!.Termine);
+        Assert.Equal(1, _dienst.Zugangsloeschung.KundeLoeschen("Muster & Söhne")!.Termine);
         Assert.Null(termine.Lesen(1));
     }
 

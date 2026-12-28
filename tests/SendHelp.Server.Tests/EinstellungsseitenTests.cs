@@ -48,7 +48,7 @@ public sealed class EinstellungsseitenTests : Webtest {
 
     [Fact]
     public async Task NeueServicezeitenGeltenSofortUndNachEinemNeustart() {
-        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Muster"));
+        var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Muster"));
         await Angemeldet();
         Assert.True((await platz.GetAsync("/api/v1/info").Lesen<Info>()).Besetzt);
         Assert.Contains("Gerade ist Servicezeit, bis 17:00 Uhr.", await Text("/servicezeiten"), StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public sealed class EinstellungsseitenTests : Webtest {
 
     [Fact]
     public async Task ImUrlaubIstGeschlossenUndDieRueckkehrStimmt() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
         Dienst<Termine>().Speichern(null, 1, null, new DateTime(2027, 1, 14, 9, 0, 0, DateTimeKind.Utc), 60, Terminart.VorOrt, null, null);
         await Absenden(_browser, "/servicezeiten", "/servicezeiten?handler=Frei", ("von", "2027-01-11"), ("bis", "2027-01-22"), ("name", "Winterurlaub"));
@@ -135,8 +135,8 @@ public sealed class EinstellungsseitenTests : Webtest {
 
     [Fact]
     public async Task UebergabeFindetFreieUhrzeitenUndBleibtBeimZweitenMalGleich() {
-        _dienst.Zugaenge.KundeAnlegen("Muster \"Nord\"");
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Muster \"Nord\"");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         await Angemeldet();
         var zeiten = Dienst<Zeiten>();
         zeiten.Eintragen(1, null, new(2027, 1, 7), 45, "Drucker; \"Tür\"");
@@ -167,7 +167,7 @@ public sealed class EinstellungsseitenTests : Webtest {
 
     [Fact]
     public void KennungWirdNachDemLoeschenNieNochEinmalVergeben() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         var zeiten = Dienst<Zeiten>();
         zeiten.Eintragen(1, null, new(2027, 1, 7), 45, null);
         var alte = zeiten.NichtAbgerechnet().Single();
@@ -180,7 +180,7 @@ public sealed class EinstellungsseitenTests : Webtest {
 
     [Fact]
     public void VollerTagUndGanzerTagBrechenNicht() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         var zeiten = Dienst<Zeiten>();
         foreach (var minuten in new[] { 1440, 1440, 700, 1 }) {
             zeiten.Eintragen(1, null, new(2027, 1, 7), minuten, null);

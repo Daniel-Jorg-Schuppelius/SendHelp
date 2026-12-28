@@ -22,7 +22,12 @@ public sealed class Testdienst : WebApplicationFactory<Program> {
     public Testuhr Uhr { get; } = new();
     public Dictionary<string, string> Einstellungen { get; } = new() { ["Grenzwerte:RegistrierungenJeMinute"] = "1000" };
     public string Datenbankpfad => Path.Combine(_ordner, "test.db");
-    public Zugaenge Zugaenge => Services.GetRequiredService<Zugaenge>();
+    public Kunden Kunden => Services.GetRequiredService<Kunden>();
+    public Kundencodes Kundencodes => Services.GetRequiredService<Kundencodes>();
+    public Geraete Geraete => Services.GetRequiredService<Geraete>();
+    public Arbeitsplaetze Arbeitsplaetze => Services.GetRequiredService<Arbeitsplaetze>();
+    public Empfaengerzugaenge Empfaengerzugaenge => Services.GetRequiredService<Empfaengerzugaenge>();
+    public Zugangsloeschung Zugangsloeschung => Services.GetRequiredService<Zugangsloeschung>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) {
         builder.UseSetting("Datenbank", Datenbankpfad);
@@ -44,7 +49,7 @@ public sealed class Testdienst : WebApplicationFactory<Program> {
         return MitSchluessel((await antwort.Content.ReadFromJsonAsync<RegistrierungAntwort>())!.Schluessel);
     }
 
-    public HttpClient Empfaenger() => MitSchluessel(Zugaenge.EmpfaengerAnlegen("Büro"));
+    public HttpClient Empfaenger() => MitSchluessel(Empfaengerzugaenge.Anlegen("Büro"));
 
     public NeueMeldung Meldung(Dringlichkeit dringlichkeit = Dringlichkeit.Stoert, string text = "Outlook öffnet sich nicht.") =>
         new(Guid.NewGuid(), Uhr.Jetzt, dringlichkeit, text, "+49 331 0000000", null);

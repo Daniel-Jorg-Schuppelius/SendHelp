@@ -153,12 +153,12 @@ public sealed partial class LeitstandTests : Webtest {
         var kunde = Dienst<Kunden>().Lesen(1)!;
         Assert.Equal((1, 2), (kunde.Computer, kunde.Offene));
         Assert.Single(Dienst<Kunden>().Computer(1));
-        Assert.Single(_dienst.Zugaenge.Arbeitsplaetze());
-        Assert.Equal(1, _dienst.Zugaenge.KundeUmfang("Muster & Söhne")!.Arbeitsplaetze);
+        Assert.Single(_dienst.Arbeitsplaetze.Liste());
+        Assert.Equal(1, _dienst.Zugangsloeschung.KundeUmfang("Muster & Söhne")!.Arbeitsplaetze);
 
         // Eine zweite ohne Computer nimmt denselben internen Platz, eine mit Computer den echten.
         await Notieren(("wo", "k1"), ("text", "Noch etwas"), ("herkunft", "Mail"), ("dringlichkeit", "Frage"));
-        var nummer = _dienst.Zugaenge.Arbeitsplaetze()[0].Id;
+        var nummer = _dienst.Arbeitsplaetze.Liste()[0].Id;
         var amPc = await Notieren(("wo", $"c1-{nummer}"), ("text", "Maus klemmt"), ("herkunft", "Persoenlich"), ("dringlichkeit", "Frage"));
         using (var db = Dienst<Datenbank>().Oeffnen()) {
             Assert.Equal(2, db.Wert<long>("SELECT COUNT(*) FROM arbeitsplaetze"));
@@ -183,7 +183,7 @@ public sealed partial class LeitstandTests : Webtest {
     [InlineData("k1", "  ")]
     public async Task UnvollstaendigeEigeneMeldungWirdNichtAngelegt(string wo, string text) {
         await Meldung();
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         await Angemeldet();
         var antwort = await Absenden(_browser, "/neu", "/neu", ("wo", wo), ("text", text), ("rueckruf", "0331 99"));
         var seite = await antwort.Content.ReadAsStringAsync();

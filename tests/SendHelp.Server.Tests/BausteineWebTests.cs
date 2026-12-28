@@ -71,7 +71,7 @@ public sealed class BausteineWebTests : Webtest {
     [Fact]
     public async Task AehnlicheMeldungenBringenIhreNotizMit() {
         await Meldung();
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         Erledigt(2, "Drucker druckt doppelt", "Duplex aus");
         Erledigt(1, "Der DRUCKER, wieder!", "Papierstau");
         Erledigt(2, "Drucker druckt alles doppelt", "duplex aus "); // Gleiche Notiz, zählt einmal.
@@ -91,7 +91,7 @@ public sealed class BausteineWebTests : Webtest {
         Assert.Contains(">Noch offen</textarea>", await Text($"/bausteine?aus={fremd}"), StringComparison.Ordinal);
         Assert.Empty(Bausteine.Liste()); // Übernommen wird erst nach dem Durchsehen.
 
-        _dienst.Zugaenge.KundeLoeschen("Andere");
+        _dienst.Zugangsloeschung.KundeLoeschen("Andere");
         Assert.Equal(["Papierstau"], Notizen("Drucker druckt doppelt"));
     }
 }

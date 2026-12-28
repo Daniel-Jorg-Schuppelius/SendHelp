@@ -12,7 +12,7 @@ public sealed class MeldungTests : IDisposable {
     private readonly Testdienst _dienst = new();
     public void Dispose() => _dienst.Dispose();
 
-    private Task<HttpClient> Platz(string kunde = "Muster GmbH") => _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen(kunde));
+    private Task<HttpClient> Platz(string kunde = "Muster GmbH") => _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen(kunde));
 
     [Fact]
     public async Task BeispielAusDemKonzeptFunktioniertAlsRohesJson() {
@@ -68,7 +68,7 @@ public sealed class MeldungTests : IDisposable {
 
     [Fact]
     public async Task FremdeMeldungBleibtVerborgenAuchBeimSelbenKunden() {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster GmbH");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster GmbH");
         var anna = await _dienst.Arbeitsplatz(code);
         var bernd = await _dienst.Arbeitsplatz(code, "PC-08");
         var meldung = _dienst.Meldung();
@@ -241,7 +241,7 @@ public sealed class MeldungTests : IDisposable {
     [Fact]
     public async Task GrenzeJeKundeBremstNurDiesenKunden() {
         _dienst.Einstellungen["Grenzwerte:AlarmeJeKunde"] = "2";
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster GmbH");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster GmbH");
         await (await _dienst.Arbeitsplatz(code, "A")).Melden(_dienst.Meldung());
         await (await _dienst.Arbeitsplatz(code, "B")).Melden(_dienst.Meldung());
         Assert.Equal(HttpStatusCode.TooManyRequests, (await (await _dienst.Arbeitsplatz(code, "C")).Melden(_dienst.Meldung())).StatusCode);

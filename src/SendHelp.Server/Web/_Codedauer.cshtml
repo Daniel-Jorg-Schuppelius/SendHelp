@@ -1,5 +1,0 @@
-<label>Neuer Kundencode gilt
-    <select name="dauer">
-        @foreach (var d in Zugaenge.Codedauern) {<option value="@d.Name" selected="@(d.Name == Zugaenge.Codestandard)">@d.Text</option>}
-    </select>
-</label>

@@ -9,6 +9,8 @@ ruft der Dienst an. Wie alles zusammenhängt, steht im [Konzept](KONZEPT.md).
 | Ordner | Inhalt |
 |---|---|
 | `src/SendHelp.Server` | Dienst: Schnittstelle `/api/v1`, Webübersicht (`Web`), SQLite-Datenbank, Verwaltungsbefehle |
+| `src/SendHelp.Server/<Thema>` | Regeln und Datenbankzugriffe nach Themen: `Alarm`, `Betrieb`, `Kunden`, `Meldungen`, `Termine`, `Zeiten`, `Zugang` |
+| `src/SendHelp.Server/Web/<Thema>` | Die Seiten dazu, jede mit ihrer Logik daneben (`Kunde.cshtml`, `Kunde.cshtml.cs`). Gemeinsames liegt direkt in `Web` |
 | `src/SendHelp.Empfaenger` | Empfänger im Infobereich, am PC des Betreuers |
 | `src/SendHelp.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
 | `src/SendHelp.Vertrag` | Datenklassen der Schnittstelle, auch für Client und Empfänger |

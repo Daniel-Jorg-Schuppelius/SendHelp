@@ -48,7 +48,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         Assert.Contains($"{alt[..4]}-…", seite, StringComparison.Ordinal);
         Assert.Contains($"{neu[..4]}-…", seite, StringComparison.Ordinal);
         Assert.DoesNotContain(neu, seite, StringComparison.Ordinal);
-        var id = _dienst.Zugaenge.Codes(1).Single(c => c.Anfang == alt[..4]).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var id = _dienst.Kundencodes.Gueltige(1).Single(c => c.Anfang == alt[..4]).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await Absenden(_browser, "/kunden/1/einstellungen", "/kunden/1/einstellungen?handler=CodeBeenden", ("code", id));
         await Assert.ThrowsAsync<HttpRequestException>(() => _dienst.Arbeitsplatz(alt, "PC-09"));
         await _dienst.Arbeitsplatz(neu, "PC-10");
@@ -57,7 +57,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
     [Fact]
     public async Task MailadresseWirdZumLinkInListeUndMeldung() {
-        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Mailkunde"));
+        var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Mailkunde"));
         var meldung = _dienst.Meldung() with { Mail = "anna@example.org" };
         (await platz.Melden(meldung)).EnsureSuccessStatusCode();
         await Angemeldet();
@@ -115,21 +115,21 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
     [Fact]
     public async Task PcLaesstSichSperrenUndMitEinmalcodeLoeschen() {
-        _dienst.Zugaenge.GeraetAnmelden(_dienst.Zugaenge.KundeAnlegen("Muster"), "PC-LAGER");
+        _dienst.Geraete.Anmelden(_dienst.Kundencodes.KundeAnlegen("Muster"), "PC-LAGER");
         await Angemeldet();
         const string einstellungen = "/kunden/1/einstellungen";
         Assert.Contains("1 PC damit eingerichtet", await Text(einstellungen), StringComparison.Ordinal);
         var gesperrt = await Absenden(_browser, einstellungen, einstellungen + "?handler=PcSperren", ("pc", "1"), ("sperren", "true"));
         Assert.EndsWith("#pcs", gesperrt.Headers.Location!.OriginalString, StringComparison.Ordinal);
-        Assert.True(Assert.Single(_dienst.Zugaenge.Geraete(1)).Gesperrt);
+        Assert.True(Assert.Single(_dienst.Geraete.ZumKunden(1)).Gesperrt);
         Assert.Contains("PC freigeben", await Text(einstellungen), StringComparison.Ordinal);
 
         const string seite = "/loeschen/pc/1";
         Assert.Equal(HttpStatusCode.OK, (await Absenden(_browser, seite, seite, ("name", "PC-LAGER (Muster)"), ("code", "000000"))).StatusCode);
-        Assert.Single(_dienst.Zugaenge.Geraete(1));
+        Assert.Single(_dienst.Geraete.ZumKunden(1));
         var ok = await Absenden(_browser, seite, seite, ("name", "PC-LAGER (Muster)"), ("code", NeuerCode()));
         Assert.Equal(einstellungen, ok.Headers.Location!.OriginalString);
-        Assert.Empty(_dienst.Zugaenge.Geraete(1));
+        Assert.Empty(_dienst.Geraete.ZumKunden(1));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         const string seite = "/loeschen/computer/1";
         var ok = await Absenden(_browser, seite, seite, ("name", "PC-07, anna (Muster & Söhne)"), ("code", NeuerCode()));
         Assert.Equal("/kunden/1", ok.Headers.Location!.OriginalString);
-        Assert.Empty(_dienst.Zugaenge.Arbeitsplaetze());
+        Assert.Empty(_dienst.Arbeitsplaetze.Liste());
         var zeit = Assert.Single(Dienst<Zeiten>().Monat(new DateOnly(2027, 1, 1)));
         Assert.Equal((null, 20, "Outlook"), (zeit.MeldungId, zeit.Minuten, zeit.Wofuer));
         Assert.Equal(HttpStatusCode.NotFound, (await _browser.GetAsync("/loeschen/anderes/1")).StatusCode);
@@ -176,8 +176,8 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
     [Fact]
     public async Task ZeitenlisteJeKundeOeffnetInExcelOhneFormelnAuszufuehren() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         var zeiten = Dienst<Zeiten>();
         zeiten.Eintragen(1, null, new DateOnly(2027, 1, 31), 90, "=HYPERLINK(\"x\")");
         zeiten.Eintragen(1, null, new DateOnly(2027, 1, 1), 5, "Tür; Kabel");
@@ -230,7 +230,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         await Angemeldet();
         const string neu = "/verwaltung?handler=Empfaenger";
         Assert.Contains("Einmalcode stimmt nicht", await Gesendet("/verwaltung", neu, ("name", "Büro"), ("code", "123456")), StringComparison.Ordinal);
-        Assert.Empty(_dienst.Zugaenge.Empfaenger());
+        Assert.Empty(_dienst.Empfaengerzugaenge.Liste());
         var schluessel = Einmaliges().Match(await Gesendet("/verwaltung", neu, ("name", "Büro"), ("code", NeuerCode()))).Groups[1].Value;
         var empfaenger = _dienst.MitSchluessel(schluessel);
         async Task<HttpStatusCode> Abruf() => (await empfaenger.GetAsync("/api/v1/betreuer/meldungen?seit=0")).StatusCode;
@@ -241,7 +241,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
         Assert.Equal(HttpStatusCode.OK, await Abruf());
         await Absenden(_browser, "/loeschen/empfaenger/1", "/loeschen/empfaenger/1", ("name", "Büro"), ("code", NeuerCode()));
         Assert.Equal(HttpStatusCode.Unauthorized, await Abruf());
-        Assert.Empty(_dienst.Zugaenge.Empfaenger());
+        Assert.Empty(_dienst.Empfaengerzugaenge.Liste());
     }
 
     [Fact]
@@ -391,10 +391,10 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
     [Fact]
     public async Task MeldungZeigtWasDerselbeComputerSchonHatte() {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var platz = await _dienst.Arbeitsplatz(code);
         var andererPc = await _dienst.Arbeitsplatz(code, "PC-08");
-        var fremd = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Fremd")); // Heißt auch PC-07.
+        var fremd = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Fremd")); // Heißt auch PC-07.
         foreach (var (wer, text) in new[] { (platz, "Drucker klemmt"), (andererPc, "Maus klemmt"), (fremd, "Tastatur klemmt") }) {
             (await wer.Melden(_dienst.Meldung(text: text))).EnsureSuccessStatusCode();
         }
@@ -430,7 +430,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
     [Fact]
     public async Task VieleKundenWerdenImGraphenZusammengefasst() {
         for (var i = 1; i <= 9; i++) {
-            var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen($"Kunde {i}"));
+            var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen($"Kunde {i}"));
             for (var n = 0; n < (i == 9 ? 2 : 1); n++) {
                 (await platz.Melden(_dienst.Meldung())).EnsureSuccessStatusCode();
             }
@@ -446,7 +446,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
     [Fact]
     public async Task StammdatenUndAnsprechpartnerLassenSichAendern() {
         await Meldung();
-        _dienst.Zugaenge.KundeAnlegen("Anderer");
+        _dienst.Kundencodes.KundeAnlegen("Anderer");
         await Angemeldet();
         const string seite = "/kunden/1", kontakt = "/kunden/1?handler=Kontakt", person = "/kunden/1?handler=Person";
         // Abgewiesenes bleibt im Formular stehen, gespeichert ist davon nichts.
@@ -479,14 +479,14 @@ public sealed partial class VerwaltungswebTests : Webtest {
         Assert.Empty(Dienst<Kunden>().Personen(1));
 
         Dienst<Kunden>().PersonSpeichern(1, null, "Herr Alt", null, null, null);
-        _dienst.Zugaenge.KundeLoeschen("Muster GmbH");
+        _dienst.Zugangsloeschung.KundeLoeschen("Muster GmbH");
         Assert.Empty(Dienst<Kunden>().Personen(1));
     }
 
     [Fact]
     public async Task ZeitenLassenSichAendernBisSieAbgerechnetSind() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
-        _dienst.Zugaenge.KundeAnlegen("Andere");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Andere");
         var zeiten = Dienst<Zeiten>();
         zeiten.Eintragen(1, null, new DateOnly(2027, 1, 4), 30, "Drucker");
         zeiten.Eintragen(1, null, new DateOnly(2026, 12, 30), 20, null);
@@ -538,7 +538,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
     public async Task MeldungenLassenSichNachKundeDringlichkeitUndStandFiltern() {
         var (platz, eins) = await Meldung("Drucker klemmt");
         (await platz.Melden(_dienst.Meldung(Dringlichkeit.Arbeitsunfaehig, "Server steht"))).EnsureSuccessStatusCode();
-        var fremd = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Fremd"));
+        var fremd = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Fremd"));
         (await fremd.Melden(_dienst.Meldung(text: "Maus klemmt"))).EnsureSuccessStatusCode();
         await Angemeldet();
         await Absenden(_browser, $"/meldung/{eins}", $"/meldung/{eins}", ("status", "Erledigt"));
@@ -562,10 +562,10 @@ public sealed partial class VerwaltungswebTests : Webtest {
     [Fact]
     public async Task ComputeruebersichtZeigtAuffaelligeUndStilleComputerAllerKunden() {
         var (_, _) = await Meldung(diagnose: Leistung);
-        var code = _dienst.Zugaenge.KundeAnlegen("Anderer");
+        var code = _dienst.Kundencodes.KundeAnlegen("Anderer");
         await _dienst.Arbeitsplatz(code, "PC-STILL");
         _dienst.Uhr.Jetzt += TimeSpan.FromDays(Web.ComputerModel.StillTage) + TimeSpan.FromMinutes(1);
-        await _dienst.Arbeitsplatz(_dienst.Zugaenge.CodeAnlegen("Anderer"), "PC-NEU");
+        await _dienst.Arbeitsplatz(_dienst.Kundencodes.Anlegen("Anderer"), "PC-NEU");
         await Angemeldet();
         var alle = await _browser.GetStringAsync("/computer");
         foreach (var teil in new[] { "PC-07", "PC-STILL", "PC-NEU", "9 % frei", "anydesk:1234567890" }) {
@@ -582,14 +582,14 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
     [Fact]
     public async Task PcMitMehrerenBenutzernStehtNurEinmalDa() {
-        var code = _dienst.Zugaenge.KundeAnlegen("Muster");
-        var geraet = _dienst.Zugaenge.GeraetAnmelden(code, "PC-LAGER").Schluessel;
-        _dienst.Zugaenge.RegistrierenAmGeraet(geraet, "PC-LAGER", "anna");
-        _dienst.Zugaenge.RegistrierenAmGeraet(geraet, "PC-LAGER", "bernd");
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
+        var geraet = _dienst.Geraete.Anmelden(code, "PC-LAGER").Schluessel;
+        _dienst.Arbeitsplaetze.RegistrierenAmGeraet(geraet, "PC-LAGER", "anna");
+        _dienst.Arbeitsplaetze.RegistrierenAmGeraet(geraet, "PC-LAGER", "bernd");
         Assert.Equal("anna, bernd", Assert.Single(Dienst<Kunden>().Computeruebersicht()).Benutzer);
         // Meldet sich nur der PC selbst, gilt er trotzdem als gesehen.
         _dienst.Uhr.Jetzt += TimeSpan.FromDays(20);
-        Assert.True(_dienst.Zugaenge.GeraetMeldetSich(geraet));
+        Assert.True(_dienst.Geraete.MeldetSich(geraet));
         Assert.Equal(_dienst.Uhr.Jetzt.UtcDateTime, Dienst<Kunden>().Computeruebersicht()[0].ZuletztUm);
         await Angemeldet();
         var seite = await Text("/kunden/1/einstellungen");

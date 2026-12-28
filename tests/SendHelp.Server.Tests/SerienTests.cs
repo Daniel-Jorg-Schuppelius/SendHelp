@@ -15,7 +15,7 @@ public sealed class SerienTests : Webtest {
     private string[] Zeiten(int wieviele) => [.. Alle().Take(wieviele).Select(t => Dienst<Servicezeiten>().Ortszeit(t.Beginn).ToString("dd.MM. HH:mm", null))];
 
     private async Task Vorbereiten() {
-        _dienst.Zugaenge.KundeAnlegen("Muster");
+        _dienst.Kundencodes.KundeAnlegen("Muster");
         await Angemeldet();
     }
 
@@ -180,7 +180,7 @@ public sealed class SerienTests : Webtest {
         var datei = await _browser.GetStringAsync("/termin/1.ics?reihe=true");
         Assert.Equal(Alle().Count, datei.Split("BEGIN:VEVENT").Length - 1);
         Assert.Equal(1, (await _browser.GetStringAsync("/termin/1.ics")).Split("BEGIN:VEVENT").Length - 1);
-        Assert.NotNull(_dienst.Zugaenge.KundeLoeschen("Muster"));
+        Assert.NotNull(_dienst.Zugangsloeschung.KundeLoeschen("Muster"));
         Assert.Null(Dienst<Serien>().Lesen(1));
     }
 }

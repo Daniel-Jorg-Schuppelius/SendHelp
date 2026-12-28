@@ -53,7 +53,7 @@ public abstract partial class Webtest : IDisposable {
         Assert.Equal(HttpStatusCode.Redirect, (await Anmelden(_browser, _zugang.Kennwort, Code())).StatusCode);
 
     protected async Task<(HttpClient Platz, Guid Id)> Meldung(string text = "Outlook öffnet sich nicht.", string? diagnose = null) {
-        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Muster & Söhne"));
+        var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen("Muster & Söhne"));
         var m = _dienst.Meldung(text: text) with { Diagnose = diagnose is null ? null : JsonDocument.Parse(diagnose).RootElement };
         (await platz.Melden(m)).EnsureSuccessStatusCode();
         return (platz, m.Id);

@@ -69,7 +69,7 @@ public sealed class AlarmTests : IDisposable {
     private static TimeSpan Min(int m) => TimeSpan.FromMinutes(m);
 
     private async Task<(HttpClient Platz, Guid Id)> Melden(Dringlichkeit dringlichkeit = Dringlichkeit.Arbeitsunfaehig, string kunde = "Muster") {
-        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen(kunde));
+        var platz = await _dienst.Arbeitsplatz(_dienst.Kundencodes.KundeAnlegen(kunde));
         var m = _dienst.Meldung(dringlichkeit, "Geheimer Text");
         (await platz.Melden(m)).EnsureSuccessStatusCode();
         return (platz, m.Id);
@@ -140,7 +140,7 @@ public sealed class AlarmTests : IDisposable {
         var (_, weg) = await Melden(kunde: "Weg");
         var (platz, bleibt) = await Melden(kunde: "Bleibt");
         _telefon.Verhalten = _ => {
-            _dienst.Zugaenge.KundeLoeschen("Weg");
+            _dienst.Zugangsloeschung.KundeLoeschen("Weg");
             return Task.FromResult(new Anruf(Anrufausgang.Gesehen));
         };
         await Nach(Min(1));
@@ -207,15 +207,15 @@ public sealed class AlarmTests : IDisposable {
         Assert.Single(_post.Mails);
 
         await Melden(kunde: "Mit");
-        Assert.True(_dienst.Zugaenge.NachtsSetzen("Mit", true));
-        Assert.True(_dienst.Zugaenge.AnsageSetzen("Mit", "4711"));
+        Assert.True(_dienst.Kunden.NachtsSetzen("Mit", true));
+        Assert.True(_dienst.Kunden.AnsageSetzen("Mit", "4711"));
         await Nach(Sek(60));
         Assert.StartsWith("Dringende Meldung von Kunde 4711.", Assert.Single(_telefon.Ansagen), StringComparison.Ordinal);
 
         // Morgens um acht zählt die Minute neu, dann ruft auch der Kunde ohne Vertrag an.
         _telefon.Ansagen.Clear();
         _telefon.Ausgang = Anrufausgang.Gesehen;
-        _dienst.Zugaenge.NachtsSetzen("Mit", false);
+        _dienst.Kunden.NachtsSetzen("Mit", false);
         _dienst.Uhr.Jetzt = new DateTimeOffset(2027, 1, 12, 7, 0, 0, TimeSpan.Zero);
         await Nach(Sek(59));
         Assert.DoesNotContain(_telefon.Ansagen, a => a.StartsWith("Dringende Meldung von Kunde Ohne", StringComparison.Ordinal));

@@ -14,20 +14,20 @@ public static class Endpunkte {
 
         var api = app.MapGroup("/api/v1");
 
-        api.MapPost("/registrierung", (Registrierung r, Zugaenge zugaenge) =>
+        api.MapPost("/registrierung", (Registrierung r, Arbeitsplaetze arbeitsplaetze) =>
             string.IsNullOrWhiteSpace(r.Geraet)
-                ? zugaenge.Registrieren(Pflicht(r.Kundencode, "kundencode", Grenzen.Name),
+                ? arbeitsplaetze.Registrieren(Pflicht(r.Kundencode, "kundencode", Grenzen.Name),
                     Pflicht(r.Rechner, "rechner", Grenzen.Name), Pflicht(r.Benutzer, "benutzer", Grenzen.Name))
-                : zugaenge.RegistrierenAmGeraet(Pflicht(r.Geraet, "geraet", Grenzen.Name),
+                : arbeitsplaetze.RegistrierenAmGeraet(Pflicht(r.Geraet, "geraet", Grenzen.Name),
                     Pflicht(r.Rechner, "rechner", Grenzen.Name), Pflicht(r.Benutzer, "benutzer", Grenzen.Name))).RequireRateLimiting(RegistrierungsGrenze);
-        api.MapPost("/geraete", (GeraetAnmeldung a, Zugaenge zugaenge) => zugaenge.GeraetAnmelden(
+        api.MapPost("/geraete", (GeraetAnmeldung a, Geraete geraete) => geraete.Anmelden(
             Pflicht(a.Kundencode, "kundencode", Grenzen.Name), Pflicht(a.Rechner, "rechner", Grenzen.Name))).RequireRateLimiting(RegistrierungsGrenze);
-        api.MapGet("/geraet", (HttpContext http, Zugaenge zugaenge) =>
-            zugaenge.GeraetMeldetSich(Bearer(http)) ? Results.NoContent() : throw UngueltigerSchluessel());
+        api.MapGet("/geraet", (HttpContext http, Geraete geraete) =>
+            geraete.MeldetSich(Bearer(http)) ? Results.NoContent() : throw UngueltigerSchluessel());
 
         var client = api.MapGroup("").AddEndpointFilter(async (kontext, weiter) => {
             var http = kontext.HttpContext;
-            http.Items[PlatzMerker] = http.RequestServices.GetRequiredService<Zugaenge>().ArbeitsplatzZu(Bearer(http))
+            http.Items[PlatzMerker] = http.RequestServices.GetRequiredService<Arbeitsplaetze>().ZumSchluessel(Bearer(http))
                 ?? throw UngueltigerSchluessel();
             return await weiter(kontext);
         });
@@ -53,7 +53,7 @@ public static class Endpunkte {
 
         var betreuer = api.MapGroup("/betreuer").AddEndpointFilter(async (kontext, weiter) => {
             var http = kontext.HttpContext;
-            return http.RequestServices.GetRequiredService<Zugaenge>().EmpfaengerMeldetSich(Bearer(http))
+            return http.RequestServices.GetRequiredService<Empfaengerzugaenge>().MeldetSich(Bearer(http))
                 ? await weiter(kontext)
                 : throw UngueltigerSchluessel();
         });
