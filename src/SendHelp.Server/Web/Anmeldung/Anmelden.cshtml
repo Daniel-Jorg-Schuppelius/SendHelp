@@ -2,7 +2,7 @@
 @model AnmeldenModel
 @{ ViewData["Title"] = "Anmelden"; }
 <div class="mx-auto mt-[10vh] w-full max-w-sm">
-<svg class="mx-auto size-12 fill-none stroke-tinte stroke-2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><circle class="fill-logo stroke-logo" cx="12" cy="12" r="4" /></svg>
+<div class="grosses-logo">@Symbol.Logo</div>
 <h1 class="mt-4 mb-8 text-center">SendHelp</h1>
 <form method="post" class="karte grid gap-5 p-8">
     @if (Model.Fehler is not null) {

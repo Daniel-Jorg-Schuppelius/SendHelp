@@ -319,8 +319,14 @@
     .leiste { @apply sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto bg-leiste px-3 py-4 text-leistentext scheme-dark; }
     .leiste :focus-visible { @apply outline-white; }
     .marke-name { @apply flex items-center justify-center gap-3 text-base font-semibold text-white; }
-    .marke-name svg { @apply size-8 flex-none fill-none stroke-current stroke-2; }
-    .marke-name circle:last-child { @apply fill-logo stroke-logo; }
+    .marke-name .logo { @apply size-11 flex-none max-md:size-9; }
+    .grosses-logo .logo { @apply mx-auto size-28; }
+    /* Die Ringe drehen wie in den Programmen, außer wer Bewegung im System abgeschaltet hat. */
+    .aussenring, .innenring { transform-origin: 100px 100px; }
+    @media (prefers-reduced-motion: no-preference) {
+        .aussenring { animation: drehen 7.2s linear infinite; }
+        .innenring { animation: drehen 10.8s linear infinite reverse; }
+    }
     .marke-name span, .leiste nav a span { @apply sr-only; }
     .leiste nav { @apply grid gap-1; }
     .leiste nav hr { @apply my-2 border-white/10; }
@@ -652,3 +658,5 @@
         .zeitentabelle tr.gruppe > :nth-child(3) { @apply col-span-full; }
     }
 }
+
+@keyframes drehen { to { transform: rotate(360deg); } }

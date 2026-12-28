@@ -27,6 +27,14 @@ public static class Symbol {
         ["blatt"] = "<path d=\"M5 3h10l4 4v14H5zM9 12h6M9 16h6\"/>",
     }.ToFrozenDictionary();
 
+    /// <summary>Das Logo, dieselbe Datei wie im Reiter des Browsers. Dort stehen die Ringe, in der Seite dreht sie das Stylesheet.</summary>
+    public static IHtmlContent Logo { get; } = LogoLesen();
+
+    private static HtmlString LogoLesen() {
+        using var leser = new StreamReader(typeof(Symbol).Assembly.GetManifestResourceStream("symbol.svg")!);
+        return new HtmlString(leser.ReadToEnd());
+    }
+
     public static IHtmlContent Zeichnen(string name, string klasse = "size-4") =>
         new HtmlString($"<svg viewBox=\"0 0 24 24\" class=\"symbol {klasse}\" aria-hidden=\"true\">{Striche[name]}</svg>");
 }
