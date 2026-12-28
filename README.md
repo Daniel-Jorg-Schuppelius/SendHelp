@@ -41,7 +41,7 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.12.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
+Ein Tag wie `v0.13.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
 Schlägt ein Test fehl, kommen keine Dateien dazu.
 
 | Datei | Inhalt |
@@ -84,11 +84,12 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 
 | Bereich | Inhalt |
 |---|---|
-| Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Rückruf, Uhr und Gespräch, rechts Kunde, Computer und frühere Meldungen |
+| Übersicht | Startseite: was gerade drängt, die nächsten Aufgaben mit passendem Knopf, der heutige Tag, auffällige Computer, Meldungen je Woche und Stand der Dienste |
+| Leitstand | Links alles Offene oder alles von heute, das Dringende zuerst. Daneben die gewählte Meldung mit Chat, Verlauf und Notiz, Computer, Kunde und Bildschirmfoto auf Reitern, rechts das Wichtigste zum Computer, Uhr, frühere Lösungen und nächster Termin |
 | Neue Meldung | Anrufe, Mails und Gespräche selbst notieren, mit oder ohne Computer |
-| Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, Filter nach Kunde, Dringlichkeit und Stand, einzelne Woche per Klick im Graphen |
+| Meldungen | Im Leitstand unter „Alle“: Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, Filter nach Kunde, Dringlichkeit und Stand, einzelne Woche per Klick im Graphen |
 | Termine | Woche mit Terminen und zugesagten Rückrufen, einmalig oder wiederkehrend, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
-| Kunden | Anlegen, Name, Anschrift, mehrere Ansprechpartner, Notiz, Computer mit AnyDesk und Laufwerken, Verlauf, Zeiten ohne Meldung |
+| Kunden | Anlegen, Kundenakte mit Reitern für Meldungen, Computer, Zeiten, Termine, Kontakte und Einstellungen |
 | Einstellungen eines Kunden | Kundencodes für eine Stunde, einen Tag oder eine Woche, PCs und ihre Benutzer sperren oder löschen, Name im Anruf, Anruf nachts, Kunden löschen |
 | Computer | Alle PCs aller Kunden: volle Laufwerke, ausstehende Neustarts und solche, die sich 14 Tage nicht gemeldet haben |
 | Zeiten | Je Monat und Kunde oder alles noch nicht Abgerechnete, ändern, als abgerechnet markieren, auch als CSV für Excel oder als Datei für workDiary |
@@ -113,7 +114,7 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
   übernehmen, und nach einem Neustart noch einmal, solange die Antwort fehlt. „Ganze Meldung öffnen“ zeigt den Verlauf.
 - „Beim Kunden angekommen“ heißt: auf seinem PC gespeichert und angezeigt, nicht gelesen. Der Kunde kann erst nach einer Rückfrage
   schreiben, und nur, solange die Meldung offen ist. Eine Antwort löst Ton und Hinweis aus, keinen Anruf und keine E-Mail.
-- Termine von heute stehen im Leitstand, eine Viertelstunde vorher mit Ton. Vergangene bleiben eine Woche stehen, bis sie abgehakt sind.
+- Termine von heute stehen auf der Übersicht. Im Leitstand und an der Glocke erscheinen sie, wenn sie gleich beginnen, eine Viertelstunde vorher mit Ton. Vergangene bleiben eine Woche stehen, bis sie abgehakt sind.
 - Auf Wunsch liest der Kunde den Termin als Hinweis in seiner Meldung. Damit gilt sie als gesehen und ein zugesagter Rückruf
   als eingelöst. Auch eine Absage steht dann dort. „Worum geht es“ und die Notiz sieht er nie.
 - Termine bleiben ein Jahr (`Loeschfristen:Termin`). In die Datei für Outlook kommen Kunde, Titel und Notiz, nie der Meldungstext.

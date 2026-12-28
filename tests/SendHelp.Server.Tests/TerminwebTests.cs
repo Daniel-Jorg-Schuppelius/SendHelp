@@ -196,7 +196,7 @@ public sealed class TerminwebTests : Webtest {
         await Anlegen("2027-01-13T14:30", ("meldung", id.ToString()));
         Dienst<Meldungen>().Nachfragen(id, Guid.NewGuid(), "Welcher?");
         Dienst<Zeiten>().Eintragen(1, id, new DateOnly(2027, 1, 11), 5, null);
-        foreach (var seite in new[] { "/", $"/meldung/{id}", "/meldungen", "/termine", "/termin", "/termin/1", "/neu", "/kunden", "/kunden/1", "/kunden/1/einstellungen", "/zeiten", "/zeiten/uebergabe", "/zeit/1", "/servicezeiten", "/zugriffe", "/computer", "/bausteine", "/suche", "/verwaltung", "/loeschen/kunde/1" }) {
+        foreach (var seite in new[] { "/", "/leitstand", $"/meldung/{id}", "/meldungen", "/termine", "/termin", "/termin/1", "/neu", "/kunden", "/kunden/1", "/kunden/1?reiter=zeiten", "/kunden/1?reiter=kontakte", "/kunden/1/einstellungen", "/zeiten", "/zeiten/uebergabe", "/zeit/1", "/servicezeiten", "/zugriffe", "/computer", "/bausteine", "/suche", "/verwaltung", "/loeschen/kunde/1" }) {
             var formulare = (await _browser.GetStringAsync(seite)).Split("<form")[1..].Where(f => !f.StartsWith(" method=\"get\"", StringComparison.Ordinal)).Select(f => f[..f.IndexOf("</form>", StringComparison.Ordinal)]);
             Assert.All(formulare, f => Assert.True(f.Contains("__RequestVerificationToken", StringComparison.Ordinal), $"{seite}: <form{f[..f.IndexOf('>', StringComparison.Ordinal)]}>"));
         }

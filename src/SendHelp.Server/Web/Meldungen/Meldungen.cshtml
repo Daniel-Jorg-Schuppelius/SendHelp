@@ -2,17 +2,17 @@
 @model MeldungenModel
 @{
     ViewData["Title"] = "Meldungen";
-    ViewData["Bereich"] = "meldungen";
+    ViewData["Bereich"] = "leitstand";
     var woche = Model.Woche is { } w ? Zeiten.Tagestext(w) : null;
 }
 <div class="kopf">
     <h1>Meldungen</h1>
-    <a class="knopf haupt rechts" href="/neu">Neue Meldung</a>
+    <partial name="_Umschalter" model='"alle"' />
 </div>
 <div class="filter">
     @if (!Model.Gesucht) {
         <nav class="reiter" aria-label="Stand">
-            @foreach (var (name, status, alle) in new (string, MeldungsStatus?, bool)[] { ("Offen", null, false), ("Neu", MeldungsStatus.Angekommen, false), ("Gesehen", MeldungsStatus.Gesehen, false), ("Rückruf", MeldungsStatus.Rueckruf, false), ("Erledigt", MeldungsStatus.Erledigt, false), ("Alle", null, true) }) {
+            @foreach (var (name, status, alle) in new (string, MeldungsStatus?, bool)[] { ("Alle", null, true), ("Offen", null, false), ("Neu", MeldungsStatus.Angekommen, false), ("In Arbeit", MeldungsStatus.Gesehen, false), ("Rückruf", MeldungsStatus.Rueckruf, false), ("Erledigt", MeldungsStatus.Erledigt, false) }) {
                 <a asp-page="/Meldungen/Meldungen" asp-route-kunde="@Model.Kunde?.Id" asp-route-dringlichkeit="@Model.Dringlichkeit" asp-route-woche="@woche" asp-route-status="@status" asp-route-alle="@(alle ? "true" : null)"
                    aria-current="@(Model.Status == status && Model.Alle == alle ? "page" : null)">@name</a>
             }
@@ -52,7 +52,7 @@
 } else if (Model.Liste.Count == 0) {
     <p class="leer">@(Model.Gefiltert || Model.Status is not null ? "Dazu gibt es keine Meldungen." : Model.Alle ? "Noch keine Meldungen." : "Nichts offen.")</p>
 }
-<div id="liste" class="karte flaeche" hidden="@(Model.Liste.Count == 0)">
+<div id="liste" data-live class="karte flaeche" hidden="@(Model.Liste.Count == 0)">
     <partial name="_Meldungsliste" model="Model.Liste" />
 </div>
 @if (Model.Liste.Count == Meldungen.JeAntwort) {

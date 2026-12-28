@@ -176,7 +176,7 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
     }
 
     /// <summary>
-    /// Für die Webübersicht. Nur Offenes: Antworten und überfällige Rückrufe, dann Unbeantwortetes, jeweils Dringendes und lange Wartendes zuerst.
+    /// Für die Webübersicht. Nur Offenes: neue Meldungen von Kunden, die nicht arbeiten können, Antworten und überfällige Rückrufe, dann übriges Unbeantwortetes, jeweils Dringendes und lange Wartendes zuerst.
     /// Sonst das zuletzt Eingegangene, auch Erledigtes.
     /// </summary>
     /// <param name="suche">Alle Wörter müssen vorkommen, irgendwo in Text, Notiz, Hinweis, Nachrichten, Kunde, Rechner oder Benutzer.</param>
@@ -193,12 +193,18 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
                     (SELECT group_concat(text, char(10)) FROM nachrichten n WHERE n.meldung_id = m.id)), $suche))
                 AND ($dringlichkeit IS NULL OR m.dringlichkeit = $dringlichkeit) AND ($status IS NULL OR m.status = $status)
                 AND ($von IS NULL OR m.eingegangen_um >= $von AND m.eingegangen_um < $bis)
-            ORDER BY CASE WHEN $offen = 0 OR antwort_um IS NOT NULL THEN 0 WHEN m.status = 'Rueckruf' AND m.rueckruf_um < $jetzt THEN 0 WHEN m.status = 'Angekommen' THEN 1 ELSE 2 END,
+            ORDER BY CASE WHEN $offen = 0 OR antwort_um IS NOT NULL THEN 0 WHEN m.status = 'Rueckruf' AND m.rueckruf_um < $jetzt THEN 0
+                          WHEN m.status = 'Angekommen' THEN CASE m.dringlichkeit WHEN 'Arbeitsunfaehig' THEN 0 ELSE 1 END ELSE 2 END,
                      CASE WHEN $offen = 0 THEN 0 WHEN m.dringlichkeit = 'Arbeitsunfaehig' THEN 0 WHEN m.dringlichkeit = 'Stoert' THEN 1 ELSE 2 END,
                      CASE WHEN $offen = 0 THEN -m.eingegangen_um ELSE COALESCE(m.rueckruf_um, m.status_um) END LIMIT $n
             """, ListenzeileLesen, ("$offen", nurOffene ? 1 : 0), ("$kunde", kunde), ("$suche", string.IsNullOrWhiteSpace(suche) ? null : suche),
             ("$von", zeitraum?.Von.Millisekunden()), ("$bis", zeitraum?.Bis.Millisekunden()), ("$jetzt", Jetzt.Millisekunden()), ("$n", hoechstens),
             ("$dringlichkeit", dringlichkeit?.ToString()), ("$status", status?.ToString()));
+    }
+
+    public int Anzahl(long kunde) {
+        using var db = datenbank.Oeffnen();
+        return (int)db.Wert<long>("SELECT COUNT(*) FROM meldungen m JOIN arbeitsplaetze a ON a.id = m.arbeitsplatz_id WHERE a.kunde_id = $kunde", ("$kunde", kunde));
     }
 
     public List<Listenzeile> ErledigtSeit(DateTime ab, int hoechstens) {

@@ -14,6 +14,24 @@ public sealed record Einzelansicht(
 
     public IReadOnlyList<Gespraechszeile> Gespraech { get; init; } = [];
 
+    /// <summary>Welche Blätter es gibt. Das erste liegt vorn, wenn nichts anderes gewünscht ist.</summary>
+    public IReadOnlyList<Blatt> Blaetter => [
+        .. Einzelheiten.Herkunft is null ? [new Blatt("chat", "Chat")] : Array.Empty<Blatt>(),
+        new("verlauf", "Verlauf und Notiz"),
+        .. HatComputer ? [new Blatt("computer", "Computer")] : Array.Empty<Blatt>(),
+        new("kunde", "Kunde"),
+        .. Einzelheiten.Meldung.HatScreenshot ? [new Blatt("foto", "Bildschirmfoto")] : Array.Empty<Blatt>(),
+        new("ueberblick", "Überblick"), // Nur auf schmalen Anzeigen, sonst steht er rechts daneben.
+    ];
+
+    public bool HatComputer => Einzelheiten.Rechner.Length > 0;
+    public string? Gewuenscht { get; init; }
+    public string Reiter => Blaetter.FirstOrDefault(b => b.Name == Gewuenscht)?.Name ?? Blaetter[0].Name;
+    public string Adresse(string reiter) => $"/meldung/{Einzelheiten.Meldung.Id}{(reiter == Blaetter[0].Name ? "" : $"?reiter={reiter}")}";
+
+    /// <summary>Was in dieselbe Richtung ging und schon einmal gelöst wurde.</summary>
+    public FruehereLoesung? SchonGeloest => Loesungen.Fruehere is [var erste, ..] ? erste : null;
+
     public string? Fehler { get; init; }
 
     public required Bausteinauswahl Antworten { get; init; }
@@ -33,26 +51,39 @@ public sealed record Einzelansicht(
     public string Stand => $"{Einzelheiten.Meldung.Id:N}.{Einzelheiten.Meldung.StatusUm.Ticks}.{Einzelheiten.Meldung.Status}.{Einzelheiten.Meldung.HatScreenshot}.{Zeiten.Count}.{Einzelheiten.Anrufe}.{Gespraech.Count > 0}.{Termine.Sum(t => t.Id * 31 + t.Beginn.Ticks)}";
 }
 
+/// <summary>Ein Reiter über der Meldung.</summary>
+public sealed record Blatt(string Name, string Titel);
+
 /// <param name="Notiz">Id der Meldung, wenn sich ihre gespeicherte Notiz als Baustein übernehmen lässt.</param>
 public sealed record Bausteinauswahl(Bausteinart Art, IReadOnlyList<Baustein> Eigene, IReadOnlyList<FruehereLoesung> Fruehere, Guid? Notiz);
 
+/// <param name="Heute">Heute eingegangen oder erledigt.</param>
+/// <param name="ZeigtHeute">Links stehen diese statt der offenen.</param>
+/// <param name="Termine">Nur was gleich beginnt, läuft oder vergessen wurde. Der Rest des Tages steht in der Übersicht.</param>
 /// <param name="Start">Nichts ausgewählt: Gezeigt wird, was als Nächstes dran ist.</param>
 public sealed record Leitstandansicht(
-    IReadOnlyList<Listenzeile> Offene, IReadOnlyList<Listenzeile> Erledigte, IReadOnlyList<Betriebspunkt> Stoerungen, IReadOnlyList<Termin> Termine, Einzelansicht? Einzeln, bool Start);
+    IReadOnlyList<Listenzeile> Offene, IReadOnlyList<Listenzeile> Heute, bool ZeigtHeute, IReadOnlyList<Termin> Termine, Einzelansicht? Einzeln, bool Start) {
+    public IReadOnlyList<Listenzeile> Liste => ZeigtHeute ? Heute : Offene;
+}
 
 /// <summary>Trägt zusammen, was die drei Spalten zeigen.</summary>
-public sealed class Leitstand(Meldungen meldungen, Kunden kunden, Zeiten zeiten, Uhren uhren, Betrieb betrieb, Bausteine bausteine, Termine termine, Ansicht ansicht) {
+public sealed class Leitstand(Meldungen meldungen, Kunden kunden, Zeiten zeiten, Uhren uhren, Bausteine bausteine, Termine termine, Ansicht ansicht) {
     /// <param name="id">Null nimmt die erste offene Meldung.</param>
+    /// <param name="liste">"heute" für alles von heute. Sonst die Liste, in der die Meldung steht.</param>
+    /// <param name="reiter">Welches Blatt der Meldung vorn liegt.</param>
     /// <returns>Null, wenn es die gewünschte Meldung nicht gibt.</returns>
-    public Leitstandansicht? Bauen(Guid? id) {
+    public Leitstandansicht? Bauen(Guid? id, string? liste = null, string? reiter = null) {
+        var (von, bis) = (ansicht.Tagesbeginn(ansicht.Heute), ansicht.Tagesbeginn(ansicht.Heute.AddDays(1)));
         var offene = meldungen.Liste(nurOffene: true);
-        var einzeln = (id ?? offene.FirstOrDefault()?.Meldung.Id) is { } gewaehlt ? Einzeln(gewaehlt) : null;
-        return id is not null && einzeln is null ? null : new Leitstandansicht(
-            offene, meldungen.ErledigtSeit(ansicht.Tagesbeginn(ansicht.Heute), 20), [.. betrieb.Pruefen().Where(p => p.Gut == false)],
-            termine.Anstehend(ansicht.Tagesbeginn(ansicht.Heute.AddDays(1))), einzeln, id is null);
+        var heute = meldungen.Liste(nurOffene: false, zeitraum: (von, bis)).UnionBy(meldungen.ErledigtSeit(von, 50), z => z.Meldung.Id)
+            .OrderByDescending(z => z.Meldung.EingegangenUm).ToList();
+        var zeigtHeute = liste == "heute" || id is not null && !offene.Exists(z => z.Meldung.Id == id) && heute.Exists(z => z.Meldung.Id == id);
+        var einzeln = (id ?? (zeigtHeute ? heute : offene).FirstOrDefault()?.Meldung.Id) is { } gewaehlt ? Einzeln(gewaehlt, reiter) : null;
+        return id is not null && einzeln is null ? null
+            : new Leitstandansicht(offene, heute, zeigtHeute, [.. termine.Anstehend(bis).Where(t => ansicht.Terminstand(t).Art is not null)], einzeln, id is null);
     }
 
-    private Einzelansicht? Einzeln(Guid id) {
+    private Einzelansicht? Einzeln(Guid id, string? reiter) {
         if (meldungen.Einzelheiten(id) is not { } e || kunden.Lesen(e.KundeId) is not { } kunde) {
             return null;
         }
@@ -63,6 +94,7 @@ public sealed class Leitstand(Meldungen meldungen, Kunden kunden, Zeiten zeiten,
             laufwerke.Count > 0 ? laufwerke : computer?.Laufwerke ?? [], meldungen.VomSelbenComputer(e, 6), zeiten.ZurMeldung(id), uhren.Stand(id)) {
             Termine = termine.ZumKunden(e.KundeId, jeReihe: true),
             Gespraech = meldungen.Gespraech(id),
+            Gewuenscht = reiter,
             NeuerTermin = new(null, e.KundeId, id, ansicht.Terminvorschlag(null), e is { Herkunft: null, Meldung.Status: not MeldungsStatus.Erledigt }),
             Antworten = new(Bausteinart.Antwort, [.. eigene.Where(b => b.Art == Bausteinart.Antwort)], [], null),
             Loesungen = new(Bausteinart.Loesung, [.. eigene.Where(b => b.Art == Bausteinart.Loesung)],

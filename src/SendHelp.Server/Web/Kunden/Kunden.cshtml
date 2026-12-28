@@ -7,7 +7,7 @@
 <div class="kopf">
     <h1>Kunden</h1>
     <details class="menue rechts" open="@(Model.Fehler is not null)">
-        <summary class="knopf haupt">Neuer Kunde</summary>
+        <summary class="knopf">@Symbol.Zeichnen("plus")Neuer Kunde</summary>
         <form method="post" class="flaeche formular">
             <label>Name <input name="name" value="@(Model.Fehler is null ? null : Model.Name)" maxlength="@Grenzen.Name" required></label>
             <partial name="_Codedauer" />

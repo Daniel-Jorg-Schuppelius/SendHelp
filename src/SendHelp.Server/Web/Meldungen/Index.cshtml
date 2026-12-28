@@ -1,7 +1,8 @@
-@page "/"
+@page "/leitstand"
 @model IndexModel
 @{
     ViewData["Title"] = Ansicht.Titel(Model.Stand.Offene, "Leitstand");
     ViewData["Bereich"] = "leitstand";
+    ViewData["Leitstand"] = true;
 }
 <partial name="_Leitstand" model="Model.Stand" />

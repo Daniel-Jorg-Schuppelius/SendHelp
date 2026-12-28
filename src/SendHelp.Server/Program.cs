@@ -96,6 +96,7 @@ builder.Services.AddSingleton<Anmeldebremse>();
 builder.Services.AddSingleton<Bestaetigung>();
 builder.Services.AddSingleton<Ansicht>();
 builder.Services.AddSingleton<Leitstand>();
+builder.Services.AddSingleton<Rahmenbau>();
 // Merkt sich den Suchbegriff verschlüsselt im Cookie. In der Adresse landete er im Protokoll des Webservers.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(o => {
     o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;

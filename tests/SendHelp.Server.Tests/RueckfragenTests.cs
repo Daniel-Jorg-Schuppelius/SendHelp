@@ -32,14 +32,14 @@ public sealed class RueckfragenTests : Webtest {
         var auskunft = await platz.Auskunft(id);
         Assert.Equal((MeldungsStatus.Gesehen, Weg.Pc), (auskunft.Status, auskunft.BestaetigtPer));
         Assert.Equal(new Nachricht(1, _dienst.Uhr.Jetzt.UtcDateTime, false, "Welcher <b>Drucker</b>?"), Assert.Single(auskunft.Nachrichten!));
-        Assert.Contains("wartet auf Antwort des Kunden", await Text("/"), StringComparison.Ordinal);
+        Assert.Contains("Wartet auf Antwort des Kunden", await Text("/leitstand"), StringComparison.Ordinal);
         Assert.Contains("&lt;b&gt;Drucker", await _browser.GetStringAsync($"/meldung/{id}"), StringComparison.Ordinal);
 
         var danach = await Antworten(platz, id, "Der im Flur").Lesen<MeldungAuskunft>();
         Assert.Equal([(1, false), (2, true)], danach.Nachrichten!.Select(n => (n.Nr, n.VomKunden)));
         Assert.Equal("Der im Flur", Stand(id).Antwort);
-        var seite = await Text("/");
-        Assert.Contains("Antwort vom Kunden", seite, StringComparison.Ordinal);
+        var seite = await Text("/leitstand");
+        Assert.Contains("Neue Antwort", seite, StringComparison.Ordinal);
         Assert.Contains($"antwort{id:N}.2", seite, StringComparison.Ordinal); // Löst den Ton aus.
         Assert.Contains("(1) ", seite, StringComparison.Ordinal);
 

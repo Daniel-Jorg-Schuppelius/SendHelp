@@ -6,8 +6,9 @@ namespace SendHelp.Server.Web;
 
 /// <summary>Was man selten braucht: Kundencode, Anruf, Zugänge und Löschen.</summary>
 public sealed class KundeneinstellungenModel(
-    Kunden kunden, Kundencodes kundencodes, Geraete geraete, Arbeitsplaetze arbeitsplaetze) : PageModel {
+    Kunden kunden, Kundencodes kundencodes, Geraete geraete, Arbeitsplaetze arbeitsplaetze, Meldungen meldungen, Termine termine) : PageModel {
     public Kunde Kunde { get; private set; } = null!;
+    public Kundenkopf Kopf { get; private set; } = null!;
     public IReadOnlyList<Computer> Computer { get; private set; } = [];
     public IReadOnlyList<GeraetZeile> Pcs { get; private set; } = [];
     public IReadOnlyList<CodeZeile> Codes { get; private set; } = [];
@@ -19,6 +20,7 @@ public sealed class KundeneinstellungenModel(
             return NotFound();
         }
         (Kunde, Computer, Pcs, Codes) = (kunde, kunden.Computer(id), geraete.ZumKunden(id), kundencodes.Gueltige(id));
+        Kopf = Kundenkopf.Bauen(kunde, Kundenkopf.Einstellungen, kunden, meldungen, termine);
         return Page();
     }
 

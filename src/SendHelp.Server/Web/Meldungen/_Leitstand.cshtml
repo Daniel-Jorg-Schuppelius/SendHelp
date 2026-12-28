@@ -1,59 +1,43 @@
-@* Drei Spalten: links alles Offene, in der Mitte die Meldung, rechts Computer und Kunde. *@
+@* Links die Liste, daneben die Meldung mit ihren Blättern, rechts das Wichtigste auf einen Blick. *@
 @model Leitstandansicht
 @{
-    var antworten = Model.Offene.Where(z => z.Meldung.AntwortUm is not null).ToList();
-    var ueberfaellig = Model.Offene.Where(z => Ansicht.Ueberfaellig(z.Meldung)).ToList();
-    var uebrige = Model.Offene.Except(antworten).ToList();
-    var neu = uebrige.Where(z => z.Meldung.Status == MeldungsStatus.Angekommen).ToList();
-    var arbeit = uebrige.Where(z => z.Meldung.Status != MeldungsStatus.Angekommen && !Ansicht.Ueberfaellig(z.Meldung)).ToList();
-    var gruppen = new (string Name, IReadOnlyList<Listenzeile> Zeilen)[] { ("Antwort vom Kunden", antworten), ("Rückruf überfällig", [.. ueberfaellig.Except(antworten)]), ("Neu", neu), ("In Arbeit", arbeit), ("Heute erledigt", Model.Erledigte) };
     var gewaehlt = Model.Einzeln?.Einzelheiten.Meldung.Id;
 }
-<section id="liste" class="spalte" aria-label="Meldungen">
+<section id="liste" class="spalte" aria-label="Meldungen" data-live>
     <div class="spaltenkopf">
-        <h1>@(Model.Offene.Count == 0 ? "Nichts offen" : $"{Model.Offene.Count} offen")@if (ueberfaellig.Count > 0) {<span class="fehler">@(ueberfaellig.Count == 1 ? "1 Rückruf" : $"{ueberfaellig.Count} Rückrufe") überfällig</span>}</h1>
-        <a class="knopf @(Model.Einzeln is null ? "haupt" : null)" href="/neu">Neue Meldung</a>
+        <h1>Leitstand</h1>
+        <partial name="_Umschalter" model='Model.ZeigtHeute ? "heute" : "offen"' view-data='new ViewDataDictionary(ViewData) { ["Zahlen"] = ((int, int)?)(Model.Offene.Count, Model.Heute.Count) }' />
     </div>
-    @if (Model.Stoerungen.Count > 0) {
-        <a class="stoerung" href="/verwaltung">@foreach (var s in Model.Stoerungen) {<span><b>@s.Name:</b> @s.Text@(s.Um is { } um ? $" ({Ansicht.Zeit(um)})" : "")</span>}</a>
+    @foreach (var t in Model.Termine) {
+        var (art, text) = Ansicht.Terminstand(t);
+        <a class="terminhinweis" href="/termin/@t.Id">@Symbol.Zeichnen("kalender")<span><b>@Ansicht.Terminzeit(t.Beginn), @t.Kunde</b><span class="@art">@text</span></span></a>
     }
-    @if (Model.Termine.Count > 0) {
-        <h2>@(Ansicht.Tag(Model.Termine[0].Beginn) > Ansicht.Heute ? "Nächster Termin" : "Termine heute") <span>@Model.Termine.Count</span></h2>
-        <ul class="postfach">
-            @foreach (var t in Model.Termine) {
-                var (art, text) = Ansicht.Terminstand(t);
-                <li><a href="/termin/@t.Id">
-                    <span class="kopfzeile"><b>@t.Kunde</b><span class="zeit">@(Ansicht.Tag(t.Beginn) == Ansicht.Heute ? Ansicht.Uhr(t.Beginn) : Ansicht.Terminzeit(t.Beginn))</span></span>
-                    @if (t.Worum is not null) {<span class="text">@t.Worum</span>}
-                    <span class="status @art">@text</span>
-                </a></li>
-            }
-        </ul>
+    @if (Model.Liste.Count == 0) {
+        <p class="leer">@(Model.ZeigtHeute ? "Heute kam noch nichts." : "Nichts offen.")</p>
     }
-    @foreach (var g in gruppen.Where(g => g.Zeilen.Count > 0)) {
-        <h2>@g.Name <span>@g.Zeilen.Count</span></h2>
-        <ul class="postfach">
-            @foreach (var z in g.Zeilen) {
-                var m = z.Meldung;
-                var (kante, art, text) = Ansicht.Zeile(z);
-                <li class="@kante">
-                    <a href="/meldung/@m.Id" data-oeffnen aria-current="@(m.Id == gewaehlt ? "true" : null)">
-                        <span class="kopfzeile"><b>@m.Kunde</b><span class="zeit">@Ansicht.Zeit(m.EingegangenUm)</span></span>
+    <ul class="postfach">
+        @foreach (var z in Model.Liste) {
+            var m = z.Meldung;
+            <li>
+                <a href="/meldung/@m.Id@(Model.ZeigtHeute && m.Status != MeldungsStatus.Erledigt ? "?liste=heute" : "")" data-oeffnen aria-current="@(m.Id == gewaehlt ? "true" : null)">
+                    <span class="kuerzel" aria-hidden="true">@Ansicht.Kuerzel(m.Kunde)</span>
+                    <span>
+                        <span class="kopfzeile"><b>@m.Kunde</b><span class="zeit">@Ansicht.Wann(z, erledigtUm: true)</span></span>
                         <span class="text">@m.Text</span>
-                        <span class="status @art">@text</span>
-                    </a>
-                </li>
-            }
-        </ul>
-    }
+                        <span class="marken">@foreach (var (art, text) in Ansicht.Marken(z)) {<span class="marke @art">@text</span>}</span>
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
 </section>
 @if (Model.Einzeln is { } einzeln) {
     <partial name="_Einzeln" model="einzeln" view-data='new ViewDataDictionary(ViewData) { ["Start"] = Model.Start }' />
 } else {
-    <div id="einzeln" class="start leerer-platz" data-quelle="/" data-stand="leer">
+    <div id="einzeln" class="start leerer-platz" data-quelle="/leitstand@(Model.ZeigtHeute ? "?liste=heute" : "")" data-stand="leer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5l3 3 6-6.5" /></svg>
         <p class="mb-0 text-lg font-semibold">Alles erledigt.</p>
         <p class="leise">Neue Meldungen erscheinen hier von selbst.</p>
-        <p><a class="knopf" href="/auswertung">Auswertung ansehen</a></p>
+        <p><a class="knopf" href="/">Zur Übersicht</a></p>
     </div>
 }

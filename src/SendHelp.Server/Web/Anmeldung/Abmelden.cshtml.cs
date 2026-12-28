@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace SendHelp.Server.Web;
 
 public sealed class AbmeldenModel(Anmeldung anmeldung) : PageModel {
-    public IActionResult OnGet() => RedirectToPage("/Meldungen/Index");
+    public IActionResult OnGet() => RedirectToPage("/Start/Start");
 
     public IActionResult OnPost() {
         TempData.Clear();

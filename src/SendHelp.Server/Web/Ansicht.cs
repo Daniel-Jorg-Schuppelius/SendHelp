@@ -103,6 +103,11 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
 
     public string Eingabe(DateTime utc) => Ortszeit(utc).ToString(EingabeFormat, CultureInfo.InvariantCulture);
 
+    /// <summary>Montag, 28. Dezember</summary>
+    public static string Datumlang(DateOnly tag) => $"{Wochentag(tag)}, {tag.Day}. {Monatsnamen[tag.Month - 1]}";
+
+    public static string Monatsname(DateOnly tag) => Monatsnamen[tag.Month - 1];
+
     public static string Monat(DateOnly tag) => $"{Monatsnamen[tag.Month - 1]} {tag.Year}";
 
     /// <returns>Was an einer Zeiteingabe nicht stimmt, oder null.</returns>
@@ -184,6 +189,33 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
             MeldungsStatus.Gesehen when z.Gefragt => (null, null, $"{Dringlichkeitstext(m.Dringlichkeit)}, wartet auf Antwort des Kunden"),
             _ => (null, null, $"{Dringlichkeitstext(m.Dringlichkeit)}, {(z.Herkunft is { } h && m.Status == MeldungsStatus.Gesehen ? $"notiert ({Herkunftstext(h)})" : Status(m))}"),
         };
+    }
+
+    /// <summary>Die Marken einer Meldung. Die erste sagt, woran sie gerade hängt.</summary>
+    /// <returns>Farbe als Klasse der Marke, null ohne, dazu der Text.</returns>
+    public IReadOnlyList<(string? Art, string Text)> Marken(Listenzeile z) {
+        var m = z.Meldung;
+        if (m.Status == MeldungsStatus.Erledigt) {
+            return [("gut", z.Minuten > 0 ? $"Erledigt, {Zeiten.Dauer(z.Minuten)}" : "Erledigt")];
+        }
+        var dringend = m.Dringlichkeit == Dringlichkeit.Arbeitsunfaehig;
+        (string?, string) kannNicht = ("arbeitsunfaehig", Dringlichkeitstext(Dringlichkeit.Arbeitsunfaehig));
+        if (m.Status == MeldungsStatus.Angekommen && m.AntwortUm is null) {
+            return [dringend ? kannNicht : m.Dringlichkeit == Dringlichkeit.Stoert ? ("stoert", "Neu, stört") : ("neu", "Neu, Frage")];
+        }
+        (string?, string) stand = m.AntwortUm is not null ? ((string?)"neu", "Neue Antwort")
+            : Ueberfaellig(m) ? ((string?)"stoert", "Rückruf überfällig")
+            : m.Status == MeldungsStatus.Rueckruf ? (null, Status(m))
+            : z.Gefragt ? (null, "Wartet auf Antwort des Kunden")
+            : (null, z.Herkunft is null ? "In Arbeit" : "Notiert");
+        return dringend ? [stand, kannNicht] : [stand];
+    }
+
+    /// <summary>Die Zeit, die bei diesem Stand zählt: wie lange jemand wartet, wann der Rückruf war, wann die Antwort kam.</summary>
+    public string Wann(Listenzeile z, bool erledigtUm = false) {
+        var m = z.Meldung;
+        return m.AntwortUm is { } antwort ? Zeit(antwort) : Ueberfaellig(m) ? Zeit(m.RueckrufUm!.Value)
+            : m.Status == MeldungsStatus.Angekommen ? $"seit {Seit(m.StatusUm)}" : Zeit(erledigtUm && m.Status == MeldungsStatus.Erledigt ? m.StatusUm : m.EingegangenUm);
     }
 
     private string Wartet(BetreuerMeldung m) => $"{Dringlichkeitstext(m.Dringlichkeit)}, wartet seit {Seit(m.StatusUm)}";

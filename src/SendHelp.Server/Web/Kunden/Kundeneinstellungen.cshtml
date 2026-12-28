@@ -5,8 +5,7 @@
     ViewData["Title"] = $"Einstellungen {k.Name}";
     ViewData["Bereich"] = "kunden";
 }
-<p class="weg"><a href="/kunden/@k.Id">@k.Name</a></p>
-<div class="kopf"><h1>Einstellungen</h1></div>
+<partial name="_Kundenkopf" model="Model.Kopf" />
 <partial name="_Einmalig" model="Model.Neu" />
 @if (Model.Fehler is not null) {
     <p class="fehler" role="alert">@Model.Fehler</p>

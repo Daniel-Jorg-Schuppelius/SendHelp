@@ -334,19 +334,19 @@ public sealed partial class VerwaltungswebTests : Webtest {
         await Angemeldet();
         await Absenden(_browser, $"/meldung/{zugesagt}", $"/meldung/{zugesagt}", ("wann", "15"));
         // Der Knopf in der Liste führt dorthin zurück, wo er stand, aber nie auf fremde Seiten.
-        Assert.Equal("/meldungen?kunde=1", (await Absenden(_browser, "/meldungen?kunde=1", "/?handler=Gesehen", ("id", $"{gesehen}"), ("zurueck", "/meldungen?kunde=1"))).Headers.Location!.OriginalString);
-        Assert.Equal("/", (await Absenden(_browser, "/", "/?handler=Gesehen", ("id", $"{gesehen}"), ("zurueck", "https://boese.example"))).Headers.Location!.OriginalString);
-        Assert.Equal("/", (await Absenden(_browser, "/", "/?handler=Gesehen", ("id", $"{Guid.NewGuid()}"))).Headers.Location!.OriginalString);
+        Assert.Equal("/meldungen?kunde=1", (await Absenden(_browser, "/meldungen?kunde=1", "/leitstand?handler=Gesehen", ("id", $"{gesehen}"), ("zurueck", "/meldungen?kunde=1"))).Headers.Location!.OriginalString);
+        Assert.Equal("/leitstand", (await Absenden(_browser, "/", "/leitstand?handler=Gesehen", ("id", $"{gesehen}"), ("zurueck", "https://boese.example"))).Headers.Location!.OriginalString);
+        Assert.Equal("/leitstand", (await Absenden(_browser, "/", "/leitstand?handler=Gesehen", ("id", $"{Guid.NewGuid()}"))).Headers.Location!.OriginalString);
 
         Guid[] Reihe() => [.. Dienst<Meldungen>().Liste(nurOffene: true).Select(z => z.Meldung.Id)];
         Assert.Equal([dringend, stoert, spaeter, gesehen, zugesagt], Reihe());
         _dienst.Uhr.Jetzt += TimeSpan.FromMinutes(39);
-        Assert.Equal([zugesagt, dringend, stoert, spaeter, gesehen], Reihe());
+        Assert.Equal([dringend, zugesagt, stoert, spaeter, gesehen], Reihe()); // Wer nicht arbeiten kann, geht auch einem versäumten Rückruf vor.
         var seite = await Text("/");
-        Assert.Contains("5 offen", seite, StringComparison.Ordinal);
-        Assert.Contains("1 Rückruf überfällig", seite, StringComparison.Ordinal);
-        Assert.Contains("seit 24 Min. überfällig", seite, StringComparison.Ordinal);
-        Assert.Contains("wartet seit 49 Min.", seite, StringComparison.Ordinal);
+        Assert.Contains("3 davon neu", seite, StringComparison.Ordinal);
+        Assert.Contains("1 überfällig", seite, StringComparison.Ordinal);
+        Assert.Contains("seit 49 Min.", seite, StringComparison.Ordinal);
+        Assert.Contains("seit 24 Min. überfällig", seite, StringComparison.Ordinal); // An der Glocke.
     }
 
     [Fact]
@@ -459,7 +459,7 @@ public sealed partial class VerwaltungswebTests : Webtest {
 
         await Absenden(_browser, seite, kontakt, ("name", " Muster GmbH "), ("mail", "buero@example.org"), ("anschrift", "Hauptstraße 1\n14467 Potsdam"));
         await Absenden(_browser, seite, person, ("name", "Frau <i>Weber"), ("aufgabe", "Pflegedienstleitung"), ("telefon", "0331 987654"), ("mail", "weber@example.org"));
-        var roh = await _browser.GetStringAsync(seite);
+        var roh = await _browser.GetStringAsync(seite + "?reiter=kontakte");
         Assert.DoesNotContain("<i>Weber", roh, StringComparison.Ordinal);
         foreach (var teil in new[] { "Muster GmbH", "mailto:buero@example.org", "14467 Potsdam", "Pflegedienstleitung", "tel:0331987654", "mailto:weber@example.org" }) {
             Assert.Contains(teil, roh, StringComparison.Ordinal);

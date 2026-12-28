@@ -25,6 +25,6 @@ public sealed class AnmeldenModel(Anmeldung anmeldung, Anmeldebremse bremse) : P
         bremse.Gelungen(adresse);
         Sitzung.Setzen(HttpContext, sitzung);
         // Nur eigene Seiten, sonst könnte ein Link nach der Anmeldung auf eine fremde führen.
-        return Url.IsLocalUrl(zurueck) ? LocalRedirect(zurueck) : RedirectToPage("/Meldungen/Index");
+        return Url.IsLocalUrl(zurueck) ? LocalRedirect(zurueck) : RedirectToPage("/Start/Start");
     }
 }

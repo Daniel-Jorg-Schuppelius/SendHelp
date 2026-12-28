@@ -30,7 +30,7 @@ public sealed partial class WebTests : Webtest {
     public async Task OhneAnmeldungBleibtAllesZu() {
         var (platz, id) = await Meldung();
         (await platz.PutAsync($"/api/v1/meldungen/{id}/screenshot", new ByteArrayContent(Testbild.Png()))).EnsureSuccessStatusCode();
-        foreach (var pfad in new[] { "/", "/meldungen?alle=true", $"/meldung/{id}", $"/meldung/{id}/bild", "/kunden", "/kunden/1", "/kunden/1/einstellungen", "/zeiten",
+        foreach (var pfad in new[] { "/", "/leitstand", "/meldungen?alle=true", $"/meldung/{id}", $"/meldung/{id}/bild", "/kunden", "/kunden/1", "/kunden/1/einstellungen", "/zeiten",
                      "/zeiten.csv?monat=2027-01", "/verwaltung", "/bausteine", "/auswertung", "/suche", "/neu", "/live", "/loeschen/kunde/1" }) {
             var antwort = await _browser.GetAsync(pfad);
             Assert.Equal(HttpStatusCode.Redirect, antwort.StatusCode);
@@ -153,7 +153,7 @@ public sealed partial class WebTests : Webtest {
               {"name":"Falsch","wert":"123 456 789\" onclick=\"x"},{"name":"<i>","wert":null}]},{"titel":"leer"}]}
             """);
         await Angemeldet();
-        foreach (var pfad in new[] { "/", "/meldungen", "/kunden", "/kunden/1", "/kunden/1/einstellungen", $"/meldung/{id}" }) {
+        foreach (var pfad in new[] { "/", "/leitstand", "/meldungen", "/kunden", "/kunden/1", "/kunden/1?reiter=meldungen", "/kunden/1/einstellungen", $"/meldung/{id}" }) {
             var antwort = await _browser.GetAsync(pfad);
             var seite = await antwort.Content.ReadAsStringAsync();
             Assert.Equal(pfad is not ("/kunden" or "/kunden/1/einstellungen"), seite.Contains("&lt;script&gt;", StringComparison.Ordinal));

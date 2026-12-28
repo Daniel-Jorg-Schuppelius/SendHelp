@@ -8,7 +8,7 @@ namespace SendHelp.Server.Web;
 public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren, Leitstand leitstand, Ansicht ansicht) : PageModel {
     public Leitstandansicht Stand { get; private set; } = null!;
 
-    public IActionResult OnGet(Guid id) => Zeigen(id, e => e);
+    public IActionResult OnGet(Guid id, string? liste, string? reiter) => Zeigen(id, e => e, liste, reiter);
 
     /// <summary>Notiz, Zeit und auf Wunsch der Status in einem Schritt. Erst wird alles geprüft, dann gespeichert.</summary>
     /// <param name="ausUhr">Was die Uhr beim Absenden anzeigte. Steht in Minuten dasselbe, hat niemand etwas eingetippt.</param>
@@ -109,8 +109,8 @@ public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren
         }
     }
 
-    private IActionResult Zeigen(Guid id, Func<Einzelansicht, Einzelansicht> eingaben) {
-        if (leitstand.Bauen(id) is not { Einzeln: { } einzeln } gefunden) {
+    private IActionResult Zeigen(Guid id, Func<Einzelansicht, Einzelansicht> eingaben, string? liste = null, string? reiter = null) {
+        if (leitstand.Bauen(id, liste, reiter) is not { Einzeln: { } einzeln } gefunden) {
             return NotFound();
         }
         Stand = gefunden with { Einzeln = eingaben(einzeln) };

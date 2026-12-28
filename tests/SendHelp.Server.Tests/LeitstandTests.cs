@@ -30,20 +30,52 @@ public sealed partial class LeitstandTests : Webtest {
         Spaeter(5);
         var dringend = _dienst.Meldung(text: "Nichts geht mehr") with { Dringlichkeit = Dringlichkeit.Arbeitsunfaehig };
         (await platz.Melden(dringend)).EnsureSuccessStatusCode();
-        Assert.Contains($"data-quelle=\"/meldung/{dringend.Id}\"", await Text("/"), StringComparison.Ordinal);
+        Assert.Contains($"data-quelle=\"/meldung/{dringend.Id}\"", await Text("/leitstand"), StringComparison.Ordinal);
         var andere = await Text($"/meldung/{erste}");
         Assert.Contains($"data-quelle=\"/meldung/{erste}\"", andere, StringComparison.Ordinal);
         Assert.Contains("Nichts geht mehr", andere, StringComparison.Ordinal); // Die Liste bleibt daneben stehen.
 
+        // Rechts steht sie auch unter dem, was derselbe Computer sonst gemeldet hat.
+        static string Liste(string seite) => seite[seite.IndexOf("id=\"liste\"", StringComparison.Ordinal)..seite.IndexOf("id=\"einzeln\"", StringComparison.Ordinal)];
         // Nach dem Erledigen geht es mit der nächsten weiter.
-        var fertig = await Absenden(_browser, "/", $"/meldung/{dringend.Id}?handler=Abschliessen", ("erledigt", "true"));
-        Assert.Equal("/", fertig.Headers.Location!.OriginalString);
-        var start = await Text("/");
+        var fertig = await Absenden(_browser, "/leitstand", $"/meldung/{dringend.Id}?handler=Abschliessen", ("erledigt", "true"));
+        Assert.Equal("/leitstand", fertig.Headers.Location!.OriginalString);
+        var start = await Text("/leitstand");
         Assert.Contains($"data-quelle=\"/meldung/{erste}\"", start, StringComparison.Ordinal);
-        Assert.Contains("Heute erledigt", start, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nichts geht mehr", Liste(start), StringComparison.Ordinal);
+        Assert.Contains("Nichts geht mehr", Liste(await Text("/leitstand?liste=heute")), StringComparison.Ordinal);
+        // Wer eine heute erledigte öffnet, behält die Liste, in der sie steht.
+        Assert.Contains("Nichts geht mehr", Liste(await Text($"/meldung/{dringend.Id}")), StringComparison.Ordinal);
         Spaeter(24 * 60);
-        await _browser.GetAsync("/");
+        await Angemeldet(); // Die Sitzung ist inzwischen abgelaufen.
+        Assert.DoesNotContain("Nichts geht mehr", await Text("/leitstand?liste=heute"), StringComparison.Ordinal);
         Assert.Empty(Dienst<Meldungen>().ErledigtSeit(_dienst.Uhr.Jetzt.UtcDateTime.AddHours(-10), 20));
+    }
+
+    [Fact]
+    public async Task StartseiteSagtWasDranIstUndGibtDenNaechstenSchritt() {
+        await Angemeldet();
+        Assert.Contains("Nichts ist offen.", await Text("/"), StringComparison.Ordinal);
+        var (platz, id) = await Meldung("Drucker klemmt");
+        Assert.Contains("Eine neue Meldung wartet.", await Text("/"), StringComparison.Ordinal);
+        (await platz.Melden(_dienst.Meldung(text: "Nichts geht mehr") with { Dringlichkeit = Dringlichkeit.Arbeitsunfaehig })).EnsureSuccessStatusCode();
+        Dienst<Meldungen>().StatusSetzen(id, MeldungsStatus.Rueckruf, _dienst.Uhr.Jetzt.UtcDateTime.AddMinutes(5), null, Weg.Pc);
+        Spaeter(10);
+        var seite = await Text("/");
+        Assert.Contains("Ein Kunde kann nicht arbeiten und ein Rückruf ist überfällig.", seite, StringComparison.Ordinal);
+        Assert.Contains("Übernehmen", seite, StringComparison.Ordinal);
+        Assert.True(seite.IndexOf("Nichts geht mehr", StringComparison.Ordinal) < seite.IndexOf("Drucker klemmt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReiterDerMeldungStehtInDerAdresse() {
+        var (_, id) = await Meldung();
+        await Angemeldet();
+        Assert.Contains($"data-quelle=\"/meldung/{id}\"", await Text($"/meldung/{id}"), StringComparison.Ordinal);
+        var verlauf = await Text($"/meldung/{id}?reiter=verlauf");
+        Assert.Contains($"data-quelle=\"/meldung/{id}?reiter=verlauf\"", verlauf, StringComparison.Ordinal);
+        // Kein Bildschirmfoto, also auch kein Blatt dafür. Dann liegt das erste vorn.
+        Assert.Contains($"data-quelle=\"/meldung/{id}\"", await Text($"/meldung/{id}?reiter=foto"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -121,7 +153,7 @@ public sealed partial class LeitstandTests : Webtest {
         await Angemeldet();
         var css = (await _browser.GetStringAsync("/uebersicht.css")).Replace("\\", "", StringComparison.Ordinal);
         var fehlend = new SortedSet<string>();
-        foreach (var pfad in new[] { "/", $"/meldung/{id}", "/meldungen", "/termine", "/kunden", "/kunden/1", "/kunden/1/einstellungen", "/computer", "/zeiten", "/auswertung", "/verwaltung", "/servicezeiten", "/bausteine", "/zugriffe", "/zeiten/uebergabe", "/neu" }) {
+        foreach (var pfad in new[] { "/", "/leitstand", $"/meldung/{id}", "/meldungen", "/termine", "/kunden", "/kunden/1", "/kunden/1?reiter=meldungen", "/kunden/1?reiter=computer", "/kunden/1?reiter=zeiten", "/kunden/1?reiter=termine", "/kunden/1?reiter=kontakte", "/kunden/1/einstellungen", "/computer", "/zeiten", "/auswertung", "/verwaltung", "/servicezeiten", "/bausteine", "/zugriffe", "/zeiten/uebergabe", "/neu" }) {
             foreach (Match m in Klassen().Matches(await _browser.GetStringAsync(pfad))) {
                 fehlend.UnionWith(m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(k => char.IsLetter(k[0]) && k != "frage" && !css.Contains("." + k, StringComparison.Ordinal)));
             }
@@ -206,7 +238,7 @@ public sealed partial class LeitstandTests : Webtest {
         foreach (var suche in new[] { "söhne", "BEISPIEL", "0331 123456", "0049331123456", "331/1234" }) {
             Assert.Contains("href=\"/kunden/1\"", await Suchen(suche), StringComparison.Ordinal);
         }
-        Assert.Contains("href=\"/kunden/1#computer\"", await Suchen("pc-07"), StringComparison.Ordinal);
+        Assert.Contains("href=\"/kunden/1?reiter=computer\"", await Suchen("pc-07"), StringComparison.Ordinal);
         Assert.Contains($"href=\"/meldung/{id}\"", await Suchen("flur drucker"), StringComparison.Ordinal);
         foreach (var suche in new[] { "0332 123456", "gibtesnicht" }) {
             Assert.Contains("Nichts gefunden", await Suchen(suche), StringComparison.Ordinal);

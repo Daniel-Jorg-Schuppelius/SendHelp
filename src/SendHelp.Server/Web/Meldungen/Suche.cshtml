@@ -17,7 +17,7 @@
         }
         @if (Model.Computer.Count > 0) {
             <h2>Computer</h2>
-            <ul>@foreach (var c in Model.Computer) {<li><a href="/kunden/@c.KundeId#computer"><b>@c.Rechner</b> <span class="leise">@c.Benutzer, @c.Kunde</span></a></li>}</ul>
+            <ul>@foreach (var c in Model.Computer) {<li><a href="/kunden/@c.KundeId?reiter=computer"><b>@c.Rechner</b> <span class="leise">@c.Benutzer, @c.Kunde</span></a></li>}</ul>
         }
         @if (Model.Meldungen.Count > 0) {
             <h2>Meldungen</h2>

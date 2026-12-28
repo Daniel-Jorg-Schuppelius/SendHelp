@@ -58,7 +58,8 @@
             $('#geaendert')?.removeAttribute('hidden');
             return;
         }
-        if (!immer && id === 'liste' && drin?.matches('button')) {
+        // Sonst verschwände ein Knopf unter der Maus oder ein Menü, das gerade offen ist.
+        if (!immer && id !== 'einzeln' && (alt.open || drin?.matches('button'))) {
             return;
         }
         const [hoehe, weite, ziel] = [alt.scrollTop, alt.scrollLeft, drin?.getAttribute('href')];
@@ -75,10 +76,8 @@
 
     const einsetzen = (neu, ganz) => {
         document.title = neu.title;
-        tauschen('bereiche', neu);
-        tauschen('uhr', neu);
-        tauschen('liste', neu);
         tauschen('einzeln', neu, ganz);
+        [...document.querySelectorAll('[data-live]')].forEach(teil => tauschen(teil.id, neu));
         tauschen('nachrichten', neu); // Steht nur noch da, wenn die Meldung drumherum nicht gerade getauscht wurde.
         neuesteNachricht();
         if (!ganz) {
@@ -89,10 +88,20 @@
     };
 
     const neuesteNachricht = () => {
-        const liste = $('#nachrichten ol');
+        const liste = $('#nachrichten');
         if (liste) {
             liste.scrollTop = liste.scrollHeight;
         }
+    };
+
+    /** Ein anderes Blatt derselben Meldung. Alle sind schon geladen, die Adresse merkt sich, welches vorn liegt. */
+    const blattZeigen = link => {
+        const einzeln = $('#einzeln');
+        einzeln.dataset.reiter = link.dataset.reiter;
+        einzeln.dataset.quelle = link.getAttribute('href');
+        document.querySelectorAll('.blattreiter a').forEach(a => a === link ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+        history.replaceState(null, '', link.href);
+        neuesteNachricht();
     };
 
     const quelle = () => $('#einzeln')?.dataset.quelle ?? location.href;
@@ -327,7 +336,7 @@
             return;
         }
         const auswahl = knopf.closest('details');
-        const feld = $('textarea', auswahl.closest('.textfeld'));
+        const feld = document.getElementById(knopf.dataset.ziel) ?? $('textarea', auswahl.closest('.textfeld'));
         const text = knopf.dataset.einfuegen;
         const bisher = feld.value.trimEnd();
         const neu = bisher ? `${bisher}\n${text}` : text;
@@ -338,8 +347,18 @@
         }
         feld.value = neu;
         feld.dispatchEvent(new Event('input', { bubbles: true }));
-        auswahl.open = false;
+        if (knopf.dataset.ziel) {
+            feld.closest('.menue').open = true;
+        } else {
+            auswahl.open = false;
+        }
         feld.focus();
+    });
+    document.addEventListener('click', e => {
+        const knopf = e.target.closest('[data-menue]');
+        if (knopf) {
+            document.getElementById(knopf.dataset.menue).closest('.menue').open = true;
+        }
     });
 
     // ---- Angefangene Notizen und Rückfragen überstehen die anderen Formulare ----
@@ -356,7 +375,7 @@
             return;
         }
         sitzung.setzen('entwurf', '');
-        if (entwurf.quelle === quelle()) {
+        if (entwurf.quelle.split('?')[0] === quelle().split('?')[0]) {
             entwurf.felder.forEach(([id, name, wert]) => {
                 const feld = $(`#${id} [name="${name}"]:not([type=hidden])`);
                 if (feld) {
@@ -379,6 +398,9 @@
         if ('suche' in link.dataset) {
             e.preventDefault();
             suchen();
+        } else if (link.dataset.reiter) {
+            e.preventDefault();
+            blattZeigen(link);
         } else if ('oeffnen' in link.dataset && $('#einzeln')) {
             e.preventDefault();
             fenster?.close();

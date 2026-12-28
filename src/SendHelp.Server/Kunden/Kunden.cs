@@ -58,6 +58,9 @@ public sealed partial class Kunden(Datenbank datenbank) {
     [GeneratedRegex(@"\((?<frei>[0-9]{1,3})[\s\u00A0]?%\)\s*$")]
     private static partial Regex FreiInProzent();
 
+    [GeneratedRegex(@"\(läuft seit ([^)]+)\)")]
+    private static partial Regex LaeuftSeit();
+
     public List<Kunde> Liste() {
         using var db = datenbank.Oeffnen();
         return db.Zeilen(Spalten + " ORDER BY k.name COLLATE NOCASE", KundeLesen);
@@ -207,7 +210,7 @@ public sealed partial class Kunden(Datenbank datenbank) {
     }
 
     internal static IReadOnlyList<string> Auffaelliges(Diagnose? diagnose) => [
-        .. Laufwerke(diagnose).Where(l => l.Knapp).Select(l => $"{l.Name}: nur {l.Frei} % frei"),
+        .. Laufwerke(diagnose).Where(l => l.Knapp).Select(l => $"{l.Name.TrimEnd(':')}: nur {l.Frei} % frei"),
         .. Werte(diagnose, DiagnoseSchluessel.Windows).Where(w => w is { Name: "Neustart ausstehend", Wert: "ja" }).Select(_ => "Neustart steht aus"),
     ];
 
@@ -216,6 +219,10 @@ public sealed partial class Kunden(Datenbank datenbank) {
         .Select(w => (w.Name, Treffer: FreiInProzent().Match(w.Wert)))
         .Where(w => w.Treffer.Success)
         .Select(w => new Laufwerk(w.Name, Math.Min(100, int.Parse(w.Treffer.Groups["frei"].ValueSpan, System.Globalization.CultureInfo.InvariantCulture))))];
+
+    /// <summary>Wie lange der PC schon läuft. Der Client hängt es in Klammern an den letzten Neustart.</summary>
+    internal static string? Laufzeit(Diagnose? diagnose) => Werte(diagnose, DiagnoseSchluessel.Windows).FirstOrDefault(w => w.Name == "Letzter Neustart")?.Wert is { } wert
+        && LaeuftSeit().Match(wert) is { Success: true } m ? m.Groups[1].Value : null;
 
     private static IEnumerable<DiagnoseWert> Werte(Diagnose? diagnose, string gruppe) =>
         (diagnose?.Gruppen ?? []).Where(g => g.Schluessel == gruppe).SelectMany(g => g.Werte);

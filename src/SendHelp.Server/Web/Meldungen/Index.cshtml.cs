@@ -7,7 +7,7 @@ namespace SendHelp.Server.Web;
 public sealed class IndexModel(Meldungen meldungen, Leitstand leitstand) : PageModel {
     public Leitstandansicht Stand { get; private set; } = null!;
 
-    public void OnGet() => Stand = leitstand.Bauen(null)!;
+    public void OnGet(string? liste) => Stand = leitstand.Bauen(null, liste)!;
 
     /// <summary>Der Knopf in den Listen. Danach geht es dorthin zurück, wo er stand.</summary>
     public IActionResult OnPostGesehen(Guid id, string? zurueck) {
