@@ -25,6 +25,7 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
 
     public Guid? MeldungId => _meldung?.Id;
     public bool Angefangen => _chat.Angefangen;
+    public bool Entwuerfe => _chat.Entwuerfe;
     public bool ImChat => _zumChat.Gewaehlt && _meldung is not null;
     public Control? Eingabe => _zumChat.Gewaehlt ? _chat.Eingabe : null;
 

@@ -14,6 +14,12 @@ internal sealed partial class Infobereich : ApplicationContext {
     private readonly Tonausgabe _ton = new();
     private readonly NotifyIcon _symbol;
     private readonly ContextMenuStrip _menue = new() { Renderer = new ThemedMenuRenderer(), ForeColor = AppTheme.Text };
+    private readonly string _programm = Environment.ProcessPath!;
+    private readonly Programmupdate _updates;
+    private readonly ToolStripMenuItem _updatePunkt = new("Nach Updates suchen");
+    private Version? _update;
+    private bool _updateLaeuft;
+    private long _naechsteSuche;
     private readonly System.Windows.Forms.Timer _takt = new() { Interval = 5_000 };
     private readonly ListenFenster _fenster;
     private readonly Icon _grundsymbol = Programmsymbol.Laden();
@@ -34,6 +40,9 @@ internal sealed partial class Infobereich : ApplicationContext {
         _menue.Items.Add(mitWindows);
         // Bei jedem Öffnen neu gelesen, denn auch der Task-Manager kann ihn abschalten.
         _menue.Opening += (_, _) => mitWindows.Checked = autostart.An;
+        _updates = new Programmupdate(Programmupdate.NeuerHttpClient("SendHelp"), "SendHelp", _ => "SendHelp.exe", _programm);
+        _updatePunkt.Click += async (_, _) => await (_update is { } neu ? UpdateEinspielenAsync(neu) : UpdateSuchenAsync(gefragt: true));
+        _menue.Items.Add(_updatePunkt);
         _menue.Items.Add(new ToolStripSeparator());
         _menue.Items.Add("Beenden", null, (_, _) => ExitThread());
         _symbol = new NotifyIcon { ContextMenuStrip = _menue, Icon = _grundsymbol, Text = "SendHelp", Visible = true };
@@ -53,7 +62,10 @@ internal sealed partial class Infobereich : ApplicationContext {
             }
             Oeffnen();
         };
-        _takt.Tick += async (_, _) => await AbfragenAsync();
+        _takt.Tick += async (_, _) => {
+            await AbfragenAsync();
+            await UpdateSuchenAsync(gefragt: false);
+        };
         _takt.Start();
         _ = AbfragenAsync();
     }
@@ -70,9 +82,73 @@ internal sealed partial class Infobereich : ApplicationContext {
         try {
             autostart.Setzen(!autostart.An);
         } catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException) {
-            _hinweisZu = null;
-            _symbol.ShowBalloonTip(10_000, "Autostart nicht geändert", e.Message, ToolTipIcon.Warning);
+            Hinweisen("Autostart nicht geändert", e.Message, ToolTipIcon.Warning);
         }
+    }
+
+    /// <param name="gefragt">Aus dem Menü. Von selbst meldet sich nur eine neue Version, einmal am Tag.</param>
+    private async Task UpdateSuchenAsync(bool gefragt) {
+        if (_updateLaeuft || (!gefragt && (_update is not null || Environment.TickCount64 < _naechsteSuche))) {
+            return;
+        }
+        _updateLaeuft = true;
+        _naechsteSuche = Environment.TickCount64 + (long)TimeSpan.FromDays(1).TotalMilliseconds;
+        try {
+            _update = await _updates.SuchenAsync(Programmupdate.Laufende);
+            if (_fenster.IsDisposed) {
+                return;
+            }
+            if (_update is { } neu) {
+                _updatePunkt.Text = $"Update auf {neu} einspielen";
+                Hinweisen($"SendHelp {neu} ist da", "Einspielen über das Menü des Symbols (Rechtsklick).", ToolTipIcon.Info);
+                _gezeichnet = (-1, false);
+                SymbolZeichnen();
+            } else if (gefragt) {
+                Hinweisen("Kein Update", $"SendHelp {Programmupdate.Laufende} ist die neueste Version.", ToolTipIcon.Info);
+            }
+        } catch (UpdateFehler e) {
+            _naechsteSuche = Environment.TickCount64 + (long)TimeSpan.FromHours(1).TotalMilliseconds;
+            if (gefragt && !_fenster.IsDisposed) {
+                Hinweisen("Suche nicht möglich", e.Message, ToolTipIcon.Warning);
+            }
+        } finally {
+            _updateLaeuft = false;
+        }
+    }
+
+    private async Task UpdateEinspielenAsync(Version neu) {
+        if (_updateLaeuft) {
+            return;
+        }
+        _updateLaeuft = true;
+        _updatePunkt.Text = $"Update auf {neu} wird geladen …";
+        _updatePunkt.Enabled = false;
+        try {
+            await _updates.LadenAsync(neu, Selbsttausch.Neu(_programm));
+            // Erst jetzt fragen: Beim Laden lief der Chat weiter.
+            if (_fenster.IsDisposed || (_fenster.Entwuerfe && AppDialog.Show("Im Chat steht noch etwas, das nicht gesendet ist. Es geht beim Update verloren.\n\nTrotzdem einspielen?",
+                "SendHelp", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)) {
+                return;
+            }
+            Selbsttausch.Starten(Selbsttausch.Neu(_programm), Selbsttausch.Einspielen);
+            ExitThread();
+        } catch (UpdateFehler e) when (!_fenster.IsDisposed) {
+            Hinweisen("Update nicht eingespielt", e.Message, ToolTipIcon.Warning);
+        } catch (UpdateFehler) {
+            // Das Programm wird gerade beendet.
+        } finally {
+            _updateLaeuft = false;
+            if (!_fenster.IsDisposed) {
+                _updatePunkt.Text = $"Update auf {neu} einspielen";
+                _updatePunkt.Enabled = true;
+            }
+        }
+    }
+
+    /// <summary>Ein Hinweis, der zu keiner Meldung gehört.</summary>
+    private void Hinweisen(string titel, string text, ToolTipIcon art) {
+        _hinweisZu = null;
+        _symbol.ShowBalloonTip(10_000, titel, text, art);
     }
 
     private async Task AbfragenAsync() {
@@ -172,7 +248,8 @@ internal sealed partial class Infobereich : ApplicationContext {
         }
         _gezeichnet = stand;
         var (neue, getrennt) = stand;
-        _symbol.Text = getrennt ? "SendHelp: keine Verbindung" : neue == 0 ? "SendHelp: nichts Neues" : $"SendHelp: {neue} neu";
+        _symbol.Text = (getrennt ? "SendHelp: keine Verbindung" : neue == 0 ? "SendHelp: nichts Neues" : $"SendHelp: {neue} neu")
+            + (_update is null ? "" : ", Update bereit");
         var alt = _symbol.Icon;
         using var bild = Bild(_grundsymbol, neue, getrennt);
         var griff = bild.GetHicon();
@@ -211,6 +288,7 @@ internal sealed partial class Infobereich : ApplicationContext {
             _menue.Dispose();
             _fenster.Dispose();
             _dienst.Dispose();
+            _updates.Dispose();
             _grundsymbol.Dispose();
         }
         base.Dispose(disposing);

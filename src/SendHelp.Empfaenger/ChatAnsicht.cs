@@ -17,6 +17,8 @@ internal sealed class ChatAnsicht : ScrollHostPanel {
     public event Action? Geaendert;
 
     public bool Angefangen => _feld.Angefangen;
+    /// <summary>Auch zu einer Meldung, die gerade nicht zu sehen ist.</summary>
+    public bool Entwuerfe => Angefangen || _entwuerfe.Count > 0;
     public Control? Eingabe => Schreibbar ? _eingabe : null;
     private bool Schreibbar => _meldung is not null && !_beendet && Moeglich(_meldung);
 

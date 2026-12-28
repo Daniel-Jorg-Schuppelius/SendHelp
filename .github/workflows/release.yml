@@ -1,6 +1,6 @@
-# Baut und testet SendHelp, sobald ein Versions-Tag gepusht oder auf GitHub mit einem Release angelegt wird, und hängt
-# SendHelp.exe und das Paket für den Linux-Server an das Release. Das Tag bestimmt die Version: v1.0.0 ergibt 1.0.0.
-# Schlägt ein Schritt fehl, kommen keine Dateien dazu.
+# Baut und testet SendHelp, sobald ein Versions-Tag gepusht oder auf GitHub mit einem Release angelegt wird, und bereitet
+# das Release mit dem Paket für den Linux-Server als Entwurf vor. Das Tag bestimmt die Version: v1.0.0 ergibt 1.0.0.
+# Schlägt ein Schritt fehl, entsteht kein Entwurf.
 #
 # Der manuelle Start ist ein Probelauf: Er baut dasselbe, legt die Dateien aber nur als Build-Artefakt ab.
 name: Release
@@ -15,7 +15,7 @@ on:
       version:
         description: Versionsnummer für den Probelauf
         required: true
-        default: 0.14.0
+        default: 0.15.0
 
 permissions:
   contents: write
@@ -50,30 +50,15 @@ jobs:
       - name: Testen
         run: dotnet test SendHelp.slnx -c Release --nologo
 
-      # Signiert wird nur, wenn im Repository ein Zertifikat hinterlegt ist: die Secrets SIGN_CERTIFICATE
-      # (PFX-Datei, Base64-kodiert) und SIGN_PASSWORD. Ohne sie entstehen dieselben Dateien unsigniert.
+      # Unsigniert und nur als Probe. SendHelp nimmt Updates ausschließlich mit der Signatur des Herausgebers an, und dessen
+      # Schlüssel liegt absichtlich nicht hier: Sonst könnte, wer das GitHub-Konto hat, dem Betreuer ein Programm unterschieben.
       - name: Bauen und paketieren
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          SIGN_CERTIFICATE: ${{ secrets.SIGN_CERTIFICATE }}
-          SIGN_PASSWORD: ${{ secrets.SIGN_PASSWORD }}
-        run: |
-          $signatur = @{ OhneSignatur = $true }
-          if ($env:SIGN_CERTIFICATE) {
-              $pfx = Join-Path $env:RUNNER_TEMP 'sign.pfx'
-              try {
-                  [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_CERTIFICATE))
-                  $kennwort = if ($env:SIGN_PASSWORD) { ConvertTo-SecureString $env:SIGN_PASSWORD -AsPlainText -Force } else { [securestring]::new() }
-                  $zertifikat = Import-PfxCertificate $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $kennwort |
-                      Where-Object HasPrivateKey | Select-Object -First 1
-              } finally {
-                  Remove-Item $pfx -Force -ErrorAction Ignore
-              }
-              $signatur = @{ Zertifikat = $zertifikat.Thumbprint }
-          }
-          ./bauen.ps1 -Version $env:VERSION @signatur
+        run: ./bauen.ps1 -Version $env:VERSION -OhneSignatur
 
-      - name: Release veröffentlichen
+      # Als Entwurf: Sichtbar und damit als Update angeboten wird es erst, wenn die signierte Datei dabei ist, siehe README.
+      - name: Release vorbereiten
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,13 +68,13 @@ jobs:
         run: |
           # gh meldet ein fehlendes Release über den Exitcode; das darf hier nicht abbrechen.
           $PSNativeCommandUseErrorActionPreference = $false
-          $dateien = "ausgabe/SendHelp.exe", "ausgabe/sendhelp-server-$env:VERSION-linux-x64.tar.gz"
+          $paket = "ausgabe/sendhelp-server-$env:VERSION-linux-x64.tar.gz"
           gh release view $env:RELEASE_TAG *> $null
           if ($LASTEXITCODE -eq 0) {
               # Ein auf GitHub zusammen mit dem Tag angelegtes Release behält seinen Text.
-              gh release upload $env:RELEASE_TAG $dateien --clobber
+              gh release upload $env:RELEASE_TAG $paket --clobber
           } else {
-              gh release create $env:RELEASE_TAG $dateien --verify-tag --generate-notes --title "SendHelp $env:VERSION"
+              gh release create $env:RELEASE_TAG $paket --draft --verify-tag --generate-notes --title "SendHelp $env:VERSION"
           }
           exit $LASTEXITCODE
 

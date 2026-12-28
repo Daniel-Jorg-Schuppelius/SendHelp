@@ -156,7 +156,7 @@ Betreuer erfährt es unterwegs nur durch eine Überwachung von außen.
 | Baustein | Quelle | Anpassung |
 |---|---|---|
 | Verschlüsselte Ablage (`SecureSettings`) | DataSend | keine, bindet schon an den Windows-Benutzer |
-| Update mit Prüfung von Summe und Signatur (`UpdateInstaller`) | DataSend | anderes Repository |
+| Update mit Prüfung der Signatur (`UpdateInstaller`) | DataSend | bei GetHelp still als SYSTEM, ohne Signatur gar keins |
 | Autostart ohne Administratorrechte (`AgentService`) | DataSend | nur der Autostart-Teil |
 | Deutsch und Englisch (`Localization`) | DataSend | neue Texte |
 | Festplatte, Speicher, Hardwarefehler (`HealthCheck`) | DataClean | Umzug von .NET Framework 4.8, erst Version 2; ein Teil braucht Administratorrechte |
@@ -255,7 +255,7 @@ wird bei der Installation hinterlegt und kommt nie vom Server, damit niemand sie
 | Risiko | Maßnahme | Was bleibt |
 |---|---|---|
 | Server wird übernommen | Keine Befehle an Clients, Updates kommen nicht vom Server | Meldungen und Bilder innerhalb der Löschfrist lesbar, falsche Hinweistexte möglich |
-| Gefälschtes Update | Prüfsumme und gleiche Signatur wie das laufende Programm | Der Signaturschlüssel muss gut geschützt sein |
+| Gefälschtes Update | Gleiche Signatur wie das laufende Programm, passender Programmname und genau die angekündigte Version. Der Schlüssel liegt nur auf dem PC des Betreuers | Der Signaturschlüssel muss gut geschützt sein |
 | Schlüssel oder PC gestohlen | Benutzer und PC einzeln sperrbar, sieht nur eigene Meldungen | Falsche Meldungen bis zur Sperre |
 | Kundencode bekannt | Ablauf nach höchstens einer Woche, Begrenzung, Anzeige neuer Arbeitsplätze | Störmeldungen im Namen dieses Kunden |
 | Flut von Meldungen | Grenzen je Arbeitsplatz und Kunde, Anrufe werden zusammengefasst | Dringende Meldungen könnten untergehen, daher ist die Telefonnummer immer sichtbar |

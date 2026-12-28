@@ -246,6 +246,8 @@ public sealed class Datenbank {
         ALTER TABLE zeiten ADD COLUMN kennung TEXT;
         UPDATE zeiten SET kennung = lower(hex(randomblob(8)));
         """,
+        // Welche Version von GetHelp der Benutzer zuletzt hatte. Bis 0.11 meldete der Client sie nicht.
+        "ALTER TABLE arbeitsplaetze ADD COLUMN version TEXT",
     ];
 
     private readonly string _verbindung;

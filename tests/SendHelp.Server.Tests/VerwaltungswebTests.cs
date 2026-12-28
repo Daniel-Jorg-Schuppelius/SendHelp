@@ -581,6 +581,46 @@ public sealed partial class VerwaltungswebTests : Webtest {
     }
 
     [Fact]
+    public async Task UebersichtZeigtWelcherComputerEinAltesGetHelpHat() {
+        var code = _dienst.Kundencodes.KundeAnlegen("Muster");
+        using var alt = await _dienst.Arbeitsplatz(code, "PC-ALT");
+        using var neu = await _dienst.Arbeitsplatz(code, "PC-NEU");
+        await Angemeldet();
+        async Task Melden(HttpClient platz, string kennung) {
+            platz.DefaultRequestHeaders.Remove("User-Agent");
+            platz.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", kennung);
+            Assert.True((await platz.GetAsync("/api/v1/info")).IsSuccessStatusCode);
+        }
+        // Solange noch kein PC eine Version nennt, ist nichts veraltet.
+        await Melden(alt, "Irgendwas/9.9.9");
+        Assert.Contains("Alle Computer haben die neueste Version", await Text("/computer?art=veraltet"), StringComparison.Ordinal);
+
+        // Sofort, nicht erst nach der Minute, in der sonst nichts geschrieben wird.
+        await Melden(neu, "GetHelp/0.12.0");
+        var liste = await Text("/computer?art=veraltet");
+        Assert.Contains("PC-ALT", liste, StringComparison.Ordinal);
+        Assert.DoesNotContain("PC-NEU", liste, StringComparison.Ordinal);
+        var akte = await Text("/kunden/1");
+        Assert.Contains("GetHelp 0.12.0", akte, StringComparison.Ordinal);
+        Assert.Equal(2, akte.Split("GetHelp veraltet").Length);
+
+        // 0.9 ist kleiner als 0.12, auch wenn es als Text größer wäre.
+        await Melden(alt, "GetHelp/0.9.0");
+        Assert.Contains("PC-ALT", await Text("/computer?art=veraltet"), StringComparison.Ordinal);
+        await Melden(alt, "GetHelp/0.12.0");
+        Assert.DoesNotContain("PC-ALT", await Text("/computer?art=veraltet"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("GetHelp/0.12.0", "0.12.0")]
+    [InlineData("GetHelp/0.12", null)]
+    [InlineData("GetHelp/0.12.0.1", null)]
+    [InlineData("GetHelp/<b>1</b>", null)]
+    [InlineData("Mozilla/5.0", null)]
+    [InlineData("", null)]
+    public void VersionKommtNurAusUnsererKennung(string kennung, string? version) => Assert.Equal(version, Endpunkte.Clientversion(kennung));
+
+    [Fact]
     public async Task PcMitMehrerenBenutzernStehtNurEinmalDa() {
         var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var geraet = _dienst.Geraete.Anmelden(code, "PC-LAGER").Schluessel;

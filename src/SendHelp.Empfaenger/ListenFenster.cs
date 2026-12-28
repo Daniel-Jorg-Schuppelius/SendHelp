@@ -71,6 +71,8 @@ internal sealed class ListenFenster : FuturisticForm {
     /// <summary>Der Chat ist zu sehen. Dann lohnt es sich, öfter nach Antworten zu fragen.</summary>
     public bool ChatSichtbar => Visible && WindowState != FormWindowState.Minimized && _ansicht is { Visible: true, ImChat: true };
 
+    public bool Entwuerfe => _ansicht.Entwuerfe;
+
     public void ChatOeffnen(BetreuerMeldung m) {
         if (Waehlen(m)) {
             _ansicht.ChatZeigen();

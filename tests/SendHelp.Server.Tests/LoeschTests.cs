@@ -310,7 +310,7 @@ public sealed class LoeschTests : IDisposable {
         ALTER TABLE kunden DROP COLUMN telefon; ALTER TABLE kunden DROP COLUMN ansprechpartner;
         """;
 
-    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen, vor der E-Mail-Adresse, vor den PC-Schlüsseln, vor den Stammdaten und vor den Terminreihen aus.
+    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen, vor der E-Mail-Adresse, vor den PC-Schlüsseln, vor den Stammdaten, vor den Terminreihen und vor der Version von GetHelp aus.
     [InlineData(OhneAkte + "DROP TABLE entfernt; PRAGMA user_version = 3")]
     [InlineData(OhneAkte + "PRAGMA user_version = 4")]
     [InlineData(OhneUhr + "PRAGMA user_version = 5")]
@@ -321,18 +321,24 @@ public sealed class LoeschTests : IDisposable {
     [InlineData("PRAGMA user_version = 10")]
     [InlineData("PRAGMA user_version = 11")]
     [InlineData("PRAGMA user_version = 12")]
+    [InlineData("PRAGMA user_version = 13")]
     public async Task BestehendeDatenbankWirdErweitertUndBehaeltIhreMeldungen(string zurueck) {
         var code = _dienst.Kundencodes.KundeAnlegen("Muster");
         var id = await Melden(await _dienst.Arbeitsplatz(code));
         var datenbank = _dienst.Services.GetRequiredService<Datenbank>();
         using (var db = datenbank.Oeffnen()) {
             var stand = int.Parse(zurueck[(zurueck.LastIndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
-            db.Ausfuehren("""
-                DROP INDEX termine_serie; ALTER TABLE termine DROP COLUMN serie_id; ALTER TABLE termine DROP COLUMN serie_nr;
-                DROP TABLE serien; DROP TABLE einstellungen; DROP TABLE schliesszeiten; ALTER TABLE kunden DROP COLUMN projekt;
-                ALTER TABLE zeiten DROP COLUMN beginn; ALTER TABLE zeiten DROP COLUMN kennung;
-                INSERT INTO zeiten (kunde_id, tag, minuten) VALUES (1, '2027-01-04', 10), (1, '2027-01-04', 20);
-                """);
+            db.Ausfuehren("ALTER TABLE arbeitsplaetze DROP COLUMN version");
+            if (stand < 13) {
+                db.Ausfuehren("""
+                    DROP INDEX termine_serie; ALTER TABLE termine DROP COLUMN serie_id; ALTER TABLE termine DROP COLUMN serie_nr;
+                    DROP TABLE serien; DROP TABLE einstellungen; DROP TABLE schliesszeiten; ALTER TABLE kunden DROP COLUMN projekt;
+                    ALTER TABLE zeiten DROP COLUMN beginn; ALTER TABLE zeiten DROP COLUMN kennung;
+                    INSERT INTO zeiten (kunde_id, tag, minuten) VALUES (1, '2027-01-04', 10), (1, '2027-01-04', 20);
+                    """);
+            } else {
+                db.Ausfuehren("INSERT INTO zeiten (kunde_id, tag, minuten, kennung) VALUES (1, '2027-01-04', 10, 'a'), (1, '2027-01-04', 20, 'b')");
+            }
             if (stand < 12) {
                 db.Ausfuehren("""
                     DROP TABLE ansprechpartner; ALTER TABLE kunden DROP COLUMN mail; ALTER TABLE kunden DROP COLUMN anschrift;

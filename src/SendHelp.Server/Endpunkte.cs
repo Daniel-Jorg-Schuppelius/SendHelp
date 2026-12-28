@@ -27,7 +27,7 @@ public static class Endpunkte {
 
         var client = api.MapGroup("").AddEndpointFilter(async (kontext, weiter) => {
             var http = kontext.HttpContext;
-            http.Items[PlatzMerker] = http.RequestServices.GetRequiredService<Arbeitsplaetze>().ZumSchluessel(Bearer(http))
+            http.Items[PlatzMerker] = http.RequestServices.GetRequiredService<Arbeitsplaetze>().ZumSchluessel(Bearer(http), Clientversion(http.Request.Headers.UserAgent.ToString()))
                 ?? throw UngueltigerSchluessel();
             return await weiter(kontext);
         });
@@ -109,6 +109,13 @@ public static class Endpunkte {
     private static Arbeitsplatz Platz(HttpContext http) => (Arbeitsplatz)http.Items[PlatzMerker]!;
 
     private static ApiFehler UngueltigerSchluessel() => ApiFehler.KeinZugang("Der Schlüssel ist ungültig oder gesperrt.");
+
+    /// <summary>Aus „GetHelp/0.12.0“. Alles andere gilt als unbekannt, damit kein fremder Text in der Übersicht landet.</summary>
+    internal static string? Clientversion(string kennung) {
+        const string anfang = "GetHelp/";
+        return kennung.Length <= 40 && kennung.StartsWith(anfang, StringComparison.Ordinal)
+            && Version.TryParse(kennung[anfang.Length..], out var v) && v is { Build: >= 0, Revision: < 0 } ? v.ToString() : null;
+    }
 
     private static string Bearer(HttpContext http) {
         const string anfang = "Bearer ";

@@ -24,14 +24,16 @@ public sealed record Laufwerk(string Name, int Frei) {
 /// <param name="ZuletztUm">Letztes Lebenszeichen, vom Benutzer oder vom PC selbst.</param>
 /// <param name="GeraetId">Der PC, an dem der Benutzer angemeldet ist. Null bei Zugängen aus der Zeit vor den PC-Schlüsseln.</param>
 /// <param name="Stand">Von wann die Angaben stammen. Null, wenn es keine Meldung mit Diagnose mehr gibt.</param>
+/// <param name="Version">Von GetHelp. Null bis 0.11.</param>
 /// <param name="Auffaellig">Was einen Blick wert ist, etwa eine fast volle Platte.</param>
 public sealed record Computer(
     long Id, string Rechner, string Benutzer, DateTime AngelegtUm, DateTime ZuletztUm, bool Gesperrt,
-    DateTime? Stand, string? Windows, IReadOnlyList<string> Auffaellig, IReadOnlyList<Laufwerk> Laufwerke, IReadOnlyList<AnyDeskZiel> AnyDesk, long? GeraetId);
+    DateTime? Stand, string? Windows, IReadOnlyList<string> Auffaellig, IReadOnlyList<Laufwerk> Laufwerke, IReadOnlyList<AnyDeskZiel> AnyDesk, long? GeraetId, Version? Version);
 
 /// <summary>Ein PC in der Übersicht über alle Kunden, mit allen seinen Benutzern in einer Zeile.</summary>
+/// <param name="Version">Die höchste seiner Benutzer: Wer seit dem Update nicht da war, meldet noch die alte.</param>
 /// <param name="Daten">Der Benutzer mit den neuesten Angaben.</param>
-public sealed record Computerzeile(long KundeId, string Kunde, string Rechner, string Benutzer, DateTime ZuletztUm, bool Gesperrt, Computer Daten);
+public sealed record Computerzeile(long KundeId, string Kunde, string Rechner, string Benutzer, DateTime ZuletztUm, bool Gesperrt, Version? Version, Computer Daten);
 
 public static class KundenGrenzen {
     public const int Ansprechpartner = 200;
@@ -157,13 +159,22 @@ public sealed partial class Kunden(Datenbank datenbank) {
     /// <summary>Alle PCs aller Kunden, jeder nur einmal.</summary>
     public List<Computerzeile> Computeruebersicht() => [.. Liste().Where(k => k.Computer > 0).SelectMany(k => Computer(k.Id)
         .GroupBy(c => c.Rechner, StringComparer.OrdinalIgnoreCase).Select(pc => new Computerzeile(k.Id, k.Name, pc.First().Rechner,
-            string.Join(", ", pc.Select(c => c.Benutzer)), pc.Max(c => c.ZuletztUm), pc.All(c => c.Gesperrt), pc.OrderByDescending(c => c.Stand ?? DateTime.MinValue).First())))];
+            string.Join(", ", pc.Select(c => c.Benutzer)), pc.Max(c => c.ZuletztUm), pc.All(c => c.Gesperrt), pc.Max(c => c.Version),
+            pc.OrderByDescending(c => c.Stand ?? DateTime.MinValue).First())))];
+
+    /// <summary>
+    /// Die höchste Version, die schon ein PC hat. Daran misst sich, was veraltet ist: Der Dienst fragt dafür nicht bei GitHub nach.
+    /// </summary>
+    public Version? NeuesteVersion() {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen("SELECT DISTINCT version FROM arbeitsplaetze WHERE version IS NOT NULL", z => Version.Parse(z.GetString(0))).Max();
+    }
 
     public List<Computer> Computer(long kunde) {
         using var db = datenbank.Oeffnen();
         return db.Zeilen("""
             SELECT a.id, a.rechner, a.benutzer, a.angelegt_um, MAX(a.zuletzt_um, COALESCE(g.zuletzt_um, 0)) AS zuletzt_um, a.gesperrt,
-                   m.eingegangen_um AS stand, m.diagnose, a.geraet_id
+                   m.eingegangen_um AS stand, m.diagnose, a.geraet_id, a.version
             FROM arbeitsplaetze a LEFT JOIN geraete g ON g.id = a.geraet_id LEFT JOIN meldungen m ON m.id =
                 (SELECT id FROM meldungen WHERE arbeitsplatz_id = a.id AND diagnose IS NOT NULL ORDER BY eingegangen_um DESC LIMIT 1)
             WHERE a.kunde_id = $kunde AND a.intern = 0 ORDER BY a.rechner COLLATE NOCASE, a.benutzer COLLATE NOCASE
@@ -171,7 +182,8 @@ public sealed partial class Kunden(Datenbank datenbank) {
                 var diagnose = Fernwartung.DiagnoseLesen(z.TextOderNull("diagnose"));
                 return new Computer(z.GetInt64(0), z.Text("rechner"), z.Text("benutzer"), z.Zeit("angelegt_um"), z.Zeit("zuletzt_um"),
                     z.GetInt64(5) != 0, z.ZeitOderNull("stand"), Werte(diagnose, DiagnoseSchluessel.Windows).FirstOrDefault(w => w.Name == "Ausgabe")?.Wert,
-                    Auffaelliges(diagnose), Laufwerke(diagnose), Fernwartung.Ziele(diagnose), z.IsDBNull(8) ? null : z.GetInt64(8));
+                    Auffaelliges(diagnose), Laufwerke(diagnose), Fernwartung.Ziele(diagnose), z.IsDBNull(8) ? null : z.GetInt64(8),
+                    Version.TryParse(z.TextOderNull("version"), out var version) ? version : null);
             }, ("$kunde", kunde));
     }
 

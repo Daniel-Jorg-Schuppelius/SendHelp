@@ -74,21 +74,22 @@ public sealed class Arbeitsplaetze(Datenbank datenbank, Kundencodes codes, TimeP
         return new RegistrierungAntwort(schluessel, name);
     }
 
-    public Arbeitsplatz? ZumSchluessel(string schluessel) {
+    /// <param name="version">Die Version von GetHelp, falls der Client sie nennt.</param>
+    public Arbeitsplatz? ZumSchluessel(string schluessel, string? version = null) {
         using var db = datenbank.Oeffnen();
         var hash = Schluessel.Hash(schluessel);
         var treffer = db.Zeilen("""
-            SELECT id, kunde_id, zuletzt_um FROM arbeitsplaetze a WHERE schluessel_hash = $hash AND gesperrt = 0
+            SELECT id, kunde_id, zuletzt_um, version FROM arbeitsplaetze a WHERE schluessel_hash = $hash AND gesperrt = 0
                 AND NOT EXISTS (SELECT 1 FROM geraete g WHERE g.id = a.geraet_id AND g.gesperrt = 1)
             """,
-            z => (Platz: new Arbeitsplatz(z.GetInt64(0), z.GetInt64(1)), Zuletzt: z.Zeit("zuletzt_um")), ("$hash", hash));
+            z => (Platz: new Arbeitsplatz(z.GetInt64(0), z.GetInt64(1)), Zuletzt: z.Zeit("zuletzt_um"), Version: z.TextOderNull("version")), ("$hash", hash));
         if (treffer.Count == 0) {
             return null;
         }
         // Der Client fragt alle zehn Sekunden. Eine Schreibung je Minute reicht für "zuletzt gesehen".
-        if (Jetzt - treffer[0].Zuletzt > TimeSpan.FromMinutes(1)) {
-            db.Ausfuehren("UPDATE arbeitsplaetze SET zuletzt_um = $jetzt WHERE schluessel_hash = $hash",
-                ("$jetzt", Jetzt.Millisekunden()), ("$hash", hash));
+        if (Jetzt - treffer[0].Zuletzt > TimeSpan.FromMinutes(1) || (version is not null && version != treffer[0].Version)) {
+            db.Ausfuehren("UPDATE arbeitsplaetze SET zuletzt_um = $jetzt, version = COALESCE($version, version) WHERE schluessel_hash = $hash",
+                ("$jetzt", Jetzt.Millisekunden()), ("$version", version), ("$hash", hash));
             db.Ausfuehren("UPDATE geraete SET zuletzt_um = $jetzt WHERE id = (SELECT geraet_id FROM arbeitsplaetze WHERE schluessel_hash = $hash)",
                 ("$jetzt", Jetzt.Millisekunden()), ("$hash", hash));
         }

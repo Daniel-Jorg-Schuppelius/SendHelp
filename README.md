@@ -41,17 +41,20 @@ npm --prefix stil run bauen
 
 ## Release
 
-Ein Tag wie `v0.14.0` baut auf GitHub ein Release, auch wenn es dort zusammen mit einem neuen Release angelegt wird. Das Tag bestimmt die Version.
-Schlägt ein Test fehl, kommen keine Dateien dazu.
+Ein Tag wie `v0.15.0` testet und baut auf GitHub und legt einen Entwurf für das Release an, mit dem Paket für den Server. Das Tag bestimmt
+die Version. Schlägt ein Test fehl, entsteht kein Entwurf. Danach fehlt nur noch die signierte Datei vom eigenen PC:
+
+1. `./bauen.ps1` ausführen.
+2. Den Entwurf auf GitHub bearbeiten, `ausgabe/SendHelp.exe` dazulegen und veröffentlichen.
 
 | Datei | Inhalt |
 |---|---|
 | `SendHelp.exe` | Programm für den Betreuer, ohne Installation |
 | `sendhelp-server-<Version>-linux-x64.tar.gz` | Dienst für den Linux-Server |
 
-Signiert wird `SendHelp.exe` nur, wenn im Repository die Secrets `SIGN_CERTIFICATE` (PFX-Datei als Base64) und `SIGN_PASSWORD` stehen. Unter
-Actions lässt sich der Ablauf auch von Hand starten, dann entsteht kein Release. Auf dem eigenen PC baut `./bauen.ps1` dieselben Dateien
-nach `ausgabe`.
+Der Signaturschlüssel liegt absichtlich nicht bei GitHub. SendHelp und GetHelp nehmen nur Updates an, die mit demselben Schlüssel signiert
+sind wie das laufende Programm. Wer nur das GitHub-Konto hat, kann deshalb nichts verteilen. Geht der Schlüssel verloren, muss die nächste
+Version überall von Hand installiert werden. Unter Actions lässt sich der Ablauf auch von Hand starten, dann entsteht kein Release.
 
 ## Verwalten
 
@@ -156,6 +159,8 @@ eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
   früheren Meldung, erkennbar am Stand.
 - „Mit Windows starten“ steht im Menü des Symbols (Rechtsklick) und gilt für den angemeldeten Benutzer. Es startet die Datei, die zuletzt
   lief: Nach einer neuen Version genügt es, sie einmal von Hand zu starten.
+- Neue Versionen sucht SendHelp beim Start und einmal am Tag auf GitHub. Eingespielt wird erst nach einem Klick auf „Update auf …
+  einspielen“ im Menü des Symbols. Die Datei behält ihren Ort und ihren Namen, auch wenn der Ordner nach einer älteren Version heißt.
 - Der Empfänger braucht auf dem Server mindestens Version 0.9.0.
 
 Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.
