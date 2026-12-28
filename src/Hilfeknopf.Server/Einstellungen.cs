@@ -13,7 +13,7 @@ public sealed class Grenzwerte {
     public int RegistrierungenJeMinute { get; set; } = 60;
 }
 
-/// <summary>Feiertage kennt der Dienst nicht; dafür ist der Hinweis da.</summary>
+/// <summary>Wann jemand da ist. Die Webseite ändert die Werte im laufenden Betrieb, siehe <see cref="Servicespeicher"/>.</summary>
 public sealed class Servicezeiten {
     public string Zeitzone { get; set; } = "Europe/Berlin";
     public DayOfWeek[] Tage { get; set; } = [];
@@ -21,11 +21,28 @@ public sealed class Servicezeiten {
     public TimeOnly Bis { get; set; } = new(17, 0);
     public string? Hinweis { get; set; }
 
-    public Info Auskunft(DateTime jetztUtc) {
+    /// <summary>Dessen gesetzliche Feiertage sind frei. Ohne Angabe zählen keine.</summary>
+    public Bundesland? Land { get; set; }
+
+    /// <summary>Urlaub und andere freie Tage. Wird nur als Ganzes ersetzt, damit niemand eine halbe Liste liest.</summary>
+    internal IReadOnlyList<Schliesszeit> Schliesszeiten { get; set; } = [];
+
+    /// <returns>Warum an diesem Tag geschlossen ist, oder null. Das Wochenende zählt hier nicht.</returns>
+    public string? Frei(DateOnly tag) =>
+        Schliesszeiten.FirstOrDefault(s => s.Umfasst(tag))?.Name ?? (Land is { } land ? Feiertage.Am(tag, land) : null);
+
+    public bool IstServicetag(DateOnly tag) => Tage.Contains(tag.DayOfWeek) && Frei(tag) is null;
+
+    /// <summary>Bei der Umstellung auf Sommerzeit gibt es eine Stunde des Tages nicht, dann gilt die danach.</summary>
+    public DateTime Utc(DateTime ortszeit) {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(Zeitzone);
-        var ortszeit = TimeZoneInfo.ConvertTimeFromUtc(jetztUtc, zone);
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(ortszeit) ? ortszeit.AddHours(1) : ortszeit, zone);
+    }
+
+    public Info Auskunft(DateTime jetztUtc) {
+        var ortszeit = Ortszeit(jetztUtc);
         var besetzt = Besetzt(ortszeit);
-        return new Info(Tage, Von, Bis, besetzt, besetzt ? null : NaechsterBeginn(ortszeit, zone), Hinweis);
+        return new Info(Tage, Von, Bis, besetzt, besetzt ? null : NaechsterBeginn(ortszeit), Hinweis);
     }
 
     public DateTime Ortszeit(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(Zeitzone));
@@ -38,17 +55,15 @@ public sealed class Servicezeiten {
 
     private bool Besetzt(DateTime ortszeit) {
         var uhrzeit = TimeOnly.FromDateTime(ortszeit);
-        return Tage.Contains(ortszeit.DayOfWeek) && uhrzeit >= Von && uhrzeit < Bis;
+        return uhrzeit >= Von && uhrzeit < Bis && IstServicetag(DateOnly.FromDateTime(ortszeit));
     }
 
-    private DateTime? NaechsterBeginn(DateTime ortszeit, TimeZoneInfo zone) {
-        for (var tag = 0; tag <= 7; tag++) {
+    private DateTime? NaechsterBeginn(DateTime ortszeit) {
+        for (var tag = 0; tag <= 400; tag++) { // Länger als jede Schließzeit.
             var beginn = ortszeit.Date.AddDays(tag) + Von.ToTimeSpan();
-            if (beginn <= ortszeit || !Tage.Contains(beginn.DayOfWeek)) {
-                continue;
+            if (beginn > ortszeit && IstServicetag(DateOnly.FromDateTime(beginn))) {
+                return Utc(beginn);
             }
-            // Bei der Umstellung auf Sommerzeit gibt es eine Stunde des Tages nicht.
-            return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(beginn) ? beginn.AddHours(1) : beginn, zone);
         }
         return null;
     }

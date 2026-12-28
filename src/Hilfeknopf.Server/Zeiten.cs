@@ -8,19 +8,26 @@ namespace Hilfeknopf.Server;
 /// <param name="Tag">Kalendertag beim Betreuer.</param>
 /// <param name="AbgerechnetUm">Wann der Eintrag als abgerechnet markiert wurde. Danach lässt er sich nicht mehr ändern.</param>
 /// <param name="Wofuer">Schreibt der Betreuer. Der Meldungstext kommt nie von selbst hierher.</param>
-public sealed record Zeiteintrag(long Id, long KundeId, string Kunde, Guid? MeldungId, DateOnly Tag, int Minuten, string? Wofuer, DateTime? AbgerechnetUm);
+/// <param name="Beginn">Uhrzeit beim Betreuer. Null, wenn nur die Dauer feststeht.</param>
+/// <param name="Kennung">Bleibt für immer dieselbe und wird nie noch einmal vergeben, anders als die Nummer.</param>
+public sealed record Zeiteintrag(
+    long Id, long KundeId, string Kunde, Guid? MeldungId, DateOnly Tag, int Minuten, string? Wofuer, DateTime? AbgerechnetUm, TimeOnly? Beginn, string Kennung);
 
 /// <summary>Erfasste Arbeitszeit je Kunde, als Grundlage für die Rechnung.</summary>
 public sealed class Zeiten(Datenbank datenbank) {
     public const int MinutenHoechstens = 24 * 60;
     public const int WofuerZeichen = 200;
     private const string TagFormat = "yyyy-MM-dd";
+    private const string UhrFormat = "HH:mm";
 
     private const string Spalten = "SELECT z.*, k.name AS kunde FROM zeiten z JOIN kunden k ON k.id = z.kunde_id ";
 
-    public void Eintragen(long kunde, Guid? meldung, DateOnly tag, int minuten, string? wofuer) {
+    public void Eintragen(long kunde, Guid? meldung, DateOnly tag, int minuten, string? wofuer, TimeOnly? beginn = null) {
         using var db = datenbank.Oeffnen();
-        db.Ausfuehren("INSERT INTO zeiten (kunde_id, meldung_id, tag, minuten, wofuer) VALUES ($kunde, $meldung, $tag, $minuten, $wofuer)",
+        db.Ausfuehren("""
+            INSERT INTO zeiten (kunde_id, meldung_id, tag, minuten, wofuer, beginn, kennung)
+            VALUES ($kunde, $meldung, $tag, $minuten, $wofuer, $beginn, lower(hex(randomblob(8))))
+            """, ("$beginn", Uhrtext(beginn)),
             ("$kunde", kunde), ("$meldung", meldung?.ToString()), ("$tag", Tagestext(tag)), ("$minuten", minuten),
             ("$wofuer", string.IsNullOrWhiteSpace(wofuer) ? null : wofuer.Trim()));
     }
@@ -31,10 +38,10 @@ public sealed class Zeiten(Datenbank datenbank) {
     }
 
     /// <returns>Falsch, wenn es den Eintrag nicht gibt oder er schon abgerechnet ist.</returns>
-    public bool Aendern(long id, DateOnly tag, int minuten, string? wofuer) {
+    public bool Aendern(long id, DateOnly tag, int minuten, string? wofuer, TimeOnly? beginn = null) {
         using var db = datenbank.Oeffnen();
-        return db.Ausfuehren("UPDATE zeiten SET tag = $tag, minuten = $minuten, wofuer = $wofuer WHERE id = $id AND abgerechnet_um IS NULL",
-            ("$id", id), ("$tag", Tagestext(tag)), ("$minuten", minuten), ("$wofuer", string.IsNullOrWhiteSpace(wofuer) ? null : wofuer.Trim())) == 1;
+        return db.Ausfuehren("UPDATE zeiten SET tag = $tag, minuten = $minuten, wofuer = $wofuer, beginn = $beginn WHERE id = $id AND abgerechnet_um IS NULL",
+            ("$beginn", Uhrtext(beginn)), ("$id", id), ("$tag", Tagestext(tag)), ("$minuten", minuten), ("$wofuer", string.IsNullOrWhiteSpace(wofuer) ? null : wofuer.Trim())) == 1;
     }
 
     /// <returns>Falsch, wenn es den Eintrag nicht gibt oder er schon abgerechnet ist.</returns>
@@ -50,6 +57,22 @@ public sealed class Zeiten(Datenbank datenbank) {
         foreach (var id in ids) {
             db.Ausfuehren("UPDATE zeiten SET abgerechnet_um = CASE WHEN $um IS NULL THEN NULL ELSE COALESCE(abgerechnet_um, $um) END WHERE id = $id",
                 ("$id", id), ("$um", um?.Millisekunden()));
+        }
+        tx.Commit();
+    }
+
+    /// <summary>Alles von einem Tag, auch Abgerechnetes.</summary>
+    public List<Zeiteintrag> AmTag(DateOnly tag) {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen(Spalten + "WHERE z.tag = $tag ORDER BY z.id", Lesen, ("$tag", Tagestext(tag)));
+    }
+
+    /// <summary>Nur dort, wo noch keine Uhrzeit steht.</summary>
+    public void BeginnFestlegen(IEnumerable<(long Id, TimeOnly Beginn)> zeiten) {
+        using var db = datenbank.Oeffnen();
+        using var tx = db.BeginTransaction();
+        foreach (var (id, beginn) in zeiten) {
+            db.Ausfuehren("UPDATE zeiten SET beginn = $beginn WHERE id = $id AND beginn IS NULL", ("$id", id), ("$beginn", Uhrtext(beginn)));
         }
         tx.Commit();
     }
@@ -100,7 +123,13 @@ public sealed class Zeiten(Datenbank datenbank) {
     public static DateOnly? TagLesen(string? text) =>
         DateOnly.TryParseExact(text, TagFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag) ? tag : null;
 
+    internal static string? Uhrtext(TimeOnly? uhr) => uhr?.ToString(UhrFormat, CultureInfo.InvariantCulture);
+
+    public static TimeOnly? UhrLesen(string? text) =>
+        TimeOnly.TryParseExact(text, UhrFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var uhr) ? uhr : null;
+
     private static Zeiteintrag Lesen(SqliteDataReader z) => new(
         z.GetInt64(0), z.GetInt64(1), z.Text("kunde"), z.TextOderNull("meldung_id") is { } id ? Guid.Parse(id) : null,
-        TagLesen(z.Text("tag"))!.Value, z.GetInt32(4), z.TextOderNull("wofuer"), z.ZeitOderNull("abgerechnet_um"));
+        TagLesen(z.Text("tag"))!.Value, z.GetInt32(4), z.TextOderNull("wofuer"), z.ZeitOderNull("abgerechnet_um"),
+        UhrLesen(z.TextOderNull("beginn")), z.Text("kennung"));
 }

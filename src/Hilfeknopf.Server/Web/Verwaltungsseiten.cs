@@ -59,7 +59,7 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
         // Offenes steht immer oben, auch wenn es schon länger liegt.
         Verlauf = [.. meldungen.Liste(nurOffene: true, id), .. meldungen.Liste(nurOffene: false, id).Where(z => z.Meldung.Status == MeldungsStatus.Erledigt).Take(12)];
         Zeiten = zeiten.Monat(ansicht.Heute, id);
-        Termine = termine.ZumKunden(id, erledigte: 5);
+        Termine = termine.ZumKunden(id, erledigte: 5, jeReihe: true);
         Personen = kunden.Personen(id);
         NichtAbgerechnet = zeiten.NichtAbgerechnet(id).Sum(z => z.Minuten);
         ZeitenVormonat = zeiten.Monat(ansicht.Heute.AddMonths(-1), id);
@@ -94,14 +94,14 @@ public sealed class KundeModel(Kunden kunden, Meldungen meldungen, Zeiten zeiten
         return Zurueck(id);
     }
 
-    public IActionResult OnPostZeit(long id, string? tag, int? minuten, string? wofuer) {
-        if (ansicht.ZeitPruefen(tag, minuten, wofuer) is { } fehler) {
+    public IActionResult OnPostZeit(long id, string? tag, int? minuten, string? wofuer, string? beginn) {
+        if (ansicht.ZeitPruefen(tag, minuten, wofuer, beginn: beginn) is { } fehler) {
             return MitFehler(id, fehler);
         }
         if (kunden.Lesen(id) is null) {
             return NotFound();
         }
-        zeiten.Eintragen(id, null, Server.Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer);
+        zeiten.Eintragen(id, null, Server.Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer, Server.Zeiten.UhrLesen(beginn));
         return Zurueck(id, "zeit");
     }
 
@@ -216,28 +216,29 @@ public sealed class ZeitModel(Zeiten zeiten, Ansicht ansicht) : PageModel {
     public string? Tag { get; private set; }
     public int? Minuten { get; private set; }
     public string? Wofuer { get; private set; }
+    public string? Beginn { get; private set; }
 
     public IActionResult OnGet(long id, string? zurueck) {
         if (zeiten.Eintrag(id) is not { } z) {
             return NotFound();
         }
-        (Eintrag, Tag, Minuten, Wofuer) = (z, Zeiten.Tagestext(z.Tag), z.Minuten, z.Wofuer);
+        (Eintrag, Tag, Minuten, Wofuer, Beginn) = (z, Zeiten.Tagestext(z.Tag), z.Minuten, z.Wofuer, Zeiten.Uhrtext(z.Beginn));
         Zurueck = Url.IsLocalUrl(zurueck) ? zurueck! : $"/zeiten?monat={ZeitenModel.Kurz(z.Tag)}";
         return Page();
     }
 
-    public IActionResult OnPost(long id, string? tag, int? minuten, string? wofuer, string? zurueck) {
+    public IActionResult OnPost(long id, string? tag, int? minuten, string? wofuer, string? beginn, string? zurueck) {
         if (OnGet(id, zurueck) is NotFoundResult nichts) {
             return nichts;
         }
-        Fehler = ansicht.ZeitPruefen(tag, minuten, wofuer, Eintrag.Tag);
-        if (Fehler is null && !zeiten.Aendern(id, Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer)) {
+        Fehler = ansicht.ZeitPruefen(tag, minuten, wofuer, Eintrag.Tag, beginn);
+        if (Fehler is null && !zeiten.Aendern(id, Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer, Zeiten.UhrLesen(beginn))) {
             Fehler = "Der Eintrag ist schon abgerechnet.";
         }
         if (Fehler is null) {
             return LocalRedirect(Zurueck);
         }
-        (Tag, Minuten, Wofuer) = (tag, minuten, wofuer);
+        (Tag, Minuten, Wofuer, Beginn) = (tag, minuten, wofuer, beginn);
         return Page();
     }
 

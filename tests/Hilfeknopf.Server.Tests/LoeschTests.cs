@@ -310,7 +310,7 @@ public sealed class LoeschTests : IDisposable {
         ALTER TABLE kunden DROP COLUMN telefon; ALTER TABLE kunden DROP COLUMN ansprechpartner;
         """;
 
-    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen, vor der E-Mail-Adresse, vor den PC-Schlüsseln und vor den Stammdaten aus.
+    [Theory] // So sah sie vor den Löschbefehlen, vor der Kundenakte, vor der Uhr, vor den Textbausteinen, vor den Terminen, vor den Rückfragen, vor der E-Mail-Adresse, vor den PC-Schlüsseln, vor den Stammdaten und vor den Terminreihen aus.
     [InlineData(OhneAkte + "DROP TABLE entfernt; PRAGMA user_version = 3")]
     [InlineData(OhneAkte + "PRAGMA user_version = 4")]
     [InlineData(OhneUhr + "PRAGMA user_version = 5")]
@@ -320,6 +320,7 @@ public sealed class LoeschTests : IDisposable {
     [InlineData("PRAGMA user_version = 9")]
     [InlineData("PRAGMA user_version = 10")]
     [InlineData("PRAGMA user_version = 11")]
+    [InlineData("PRAGMA user_version = 12")]
     public async Task BestehendeDatenbankWirdErweitertUndBehaeltIhreMeldungen(string zurueck) {
         var code = _dienst.Zugaenge.KundeAnlegen("Muster");
         var id = await Melden(await _dienst.Arbeitsplatz(code));
@@ -327,9 +328,17 @@ public sealed class LoeschTests : IDisposable {
         using (var db = datenbank.Oeffnen()) {
             var stand = int.Parse(zurueck[(zurueck.LastIndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
             db.Ausfuehren("""
-                DROP TABLE ansprechpartner; ALTER TABLE kunden DROP COLUMN mail; ALTER TABLE kunden DROP COLUMN anschrift;
-                ALTER TABLE zeiten DROP COLUMN abgerechnet_um;
+                DROP INDEX termine_serie; ALTER TABLE termine DROP COLUMN serie_id; ALTER TABLE termine DROP COLUMN serie_nr;
+                DROP TABLE serien; DROP TABLE einstellungen; DROP TABLE schliesszeiten; ALTER TABLE kunden DROP COLUMN projekt;
+                ALTER TABLE zeiten DROP COLUMN beginn; ALTER TABLE zeiten DROP COLUMN kennung;
+                INSERT INTO zeiten (kunde_id, tag, minuten) VALUES (1, '2027-01-04', 10), (1, '2027-01-04', 20);
                 """);
+            if (stand < 12) {
+                db.Ausfuehren("""
+                    DROP TABLE ansprechpartner; ALTER TABLE kunden DROP COLUMN mail; ALTER TABLE kunden DROP COLUMN anschrift;
+                    ALTER TABLE zeiten DROP COLUMN abgerechnet_um;
+                    """);
+            }
             if (stand < 11) {
                 db.Ausfuehren("""
                     UPDATE kunden SET code_hash = (SELECT hash FROM codes), code_gueltig_bis = (SELECT gueltig_bis FROM codes);
@@ -359,7 +368,11 @@ public sealed class LoeschTests : IDisposable {
         Assert.NotNull(Meldungen.SelbstAnlegen(1, null, Herkunft.Mail, Dringlichkeit.Frage, "Text", null));
         Assert.Null(_dienst.Services.GetRequiredService<Kunden>().StammdatenSpeichern(1, new Stammdaten("Neuer Name", "Frau Beispiel", null, "a@example.org", "Straße 1", " ")));
         Assert.Null(_dienst.Services.GetRequiredService<Kunden>().PersonSpeichern(1, null, "Herr Beispiel", null, null, null));
-        Assert.Empty(_dienst.Services.GetRequiredService<Zeiten>().NichtAbgerechnet());
+        var zeiten = _dienst.Services.GetRequiredService<Zeiten>().NichtAbgerechnet();
+        var erwartet = zurueck.Contains("DROP TABLE zeiten", StringComparison.Ordinal) ? 0 : 2; // Die ältesten kannten noch keine.
+        Assert.Equal((erwartet, erwartet), (zeiten.Count, zeiten.Select(z => z.Kennung).Distinct().Count())); // Auch alte Zeiten bekommen eine eigene.
+        _dienst.Services.GetRequiredService<Serien>().Beginnen(1, Takt.Monat, true, null);
+        Assert.NotNull(_dienst.Services.GetRequiredService<Serien>().Lesen(1));
         Assert.NotNull(_dienst.Zugaenge.KundeLoeschen("Neuer Name"));
         Assert.Null(Meldungen.Einzelheiten(id));
     }

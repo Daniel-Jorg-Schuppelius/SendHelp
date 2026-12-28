@@ -219,6 +219,33 @@ public sealed class Datenbank {
         CREATE INDEX ansprechpartner_kunde ON ansprechpartner(kunde_id);
         ALTER TABLE zeiten ADD COLUMN abgerechnet_um INTEGER;
         """,
+        // Wiederkehrende Termine, Servicezeiten von der Webseite und Zeiten für workDiary. Nummern vergibt SQLite nach dem
+        // Löschen neu, deshalb braucht jede Zeit nach außen eine eigene Kennung.
+        """
+        CREATE TABLE serien (
+            id INTEGER PRIMARY KEY,
+            kunde_id INTEGER NOT NULL REFERENCES kunden(id) ON DELETE CASCADE,
+            beginn TEXT NOT NULL,
+            minuten INTEGER NOT NULL,
+            art TEXT NOT NULL,
+            titel TEXT,
+            notiz TEXT,
+            takt TEXT NOT NULL,
+            verschieben INTEGER NOT NULL,
+            bis TEXT,
+            naechste INTEGER NOT NULL
+        );
+        CREATE INDEX serien_kunde ON serien(kunde_id);
+        ALTER TABLE termine ADD COLUMN serie_id INTEGER REFERENCES serien(id) ON DELETE SET NULL;
+        ALTER TABLE termine ADD COLUMN serie_nr INTEGER;
+        CREATE UNIQUE INDEX termine_serie ON termine(serie_id, serie_nr);
+        CREATE TABLE einstellungen (name TEXT PRIMARY KEY, wert TEXT NOT NULL);
+        CREATE TABLE schliesszeiten (id INTEGER PRIMARY KEY, von TEXT NOT NULL, bis TEXT NOT NULL, name TEXT NOT NULL);
+        ALTER TABLE kunden ADD COLUMN projekt TEXT;
+        ALTER TABLE zeiten ADD COLUMN beginn TEXT;
+        ALTER TABLE zeiten ADD COLUMN kennung TEXT;
+        UPDATE zeiten SET kennung = lower(hex(randomblob(8)));
+        """,
     ];
 
     private readonly string _verbindung;

@@ -29,6 +29,22 @@
     <label>Worum geht es? (nur für dich) <input name="titel" value="@Model.Titel" maxlength="@Termine.TitelZeichen"></label>
     @if (ViewData["Kurz"] is not true) {
         <label>Notiz <textarea name="notiz" rows="3" maxlength="@KundenGrenzen.Notiz">@Model.Notiz</textarea></label>
+        <div class="reihe">
+            <label class="breit">Wiederholung
+                <select name="takt">
+                    <option value="">Keine</option>
+                    @foreach (var w in Enum.GetValues<Takt>()) {<option value="@w" selected="@(w == Model.Takt)">@Ansicht.Takttext(w)</option>}
+                </select>
+            </label>
+            <label>Letzter Tag (freiwillig) <input type="date" name="bis" value="@Model.Bis"></label>
+        </div>
+        <label class="haken"><input type="checkbox" name="verschieben" value="true" checked="@Model.Verschieben"> Wiederholungen an freien Tagen auf den nächsten Arbeitstag legen</label>
+        @if (Model.InReihe) {
+            <fieldset><legend>Die Änderung gilt für</legend>
+                <label class="haken"><input type="radio" name="folgende" value="false" checked="@(!Model.Folgende)"> nur diesen Termin</label>
+                <label class="haken"><input type="radio" name="folgende" value="true" checked="@Model.Folgende"> diesen und alle folgenden</label>
+            </fieldset>
+        }
     }
     @if (Model.Mitteilbar) {
         <label class="haken"><input type="checkbox" name="mitteilen" value="true" checked="@Model.Mitteilen"> Dem Kunden in seiner Meldung anzeigen</label>

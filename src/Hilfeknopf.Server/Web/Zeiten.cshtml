@@ -28,7 +28,8 @@
     </form>
     @if (Model.Liste.Count > 0) {
         <p class="rechts">Zusammen <b>@Zeiten.Dauer(Model.Liste.Sum(z => z.Minuten))</b>@if (!Model.Offen) {<text>, davon @Zeiten.Dauer(offen.Sum(z => z.Minuten)) nicht abgerechnet</text>}
-            <a class="knopf" href="/zeiten.csv@(Model.Auswahl(null, Model.Offen, Model.Kunde))">Als CSV</a></p>
+            <a class="knopf" href="/zeiten.csv@(Model.Auswahl(null, Model.Offen, Model.Kunde))">Als CSV</a>
+            @if (offen.Count > 0) {<a class="knopf" href="/zeiten/uebergabe@(Model.Auswahl(null, Model.Offen, Model.Kunde))">An workDiary</a>}</p>
     }
 </div>
 @if (Model.Liste.Count == 0) {
@@ -55,7 +56,7 @@
                         var tag = Ansicht.Datum(z.Tag);
                         <tr>
                             <td>@if (z.AbgerechnetUm is null) {<input type="checkbox" name="id" value="@z.Id" aria-label="@tag, @Zeiten.Dauer(z.Minuten) auswählen">}</td>
-                            <td>@tag</td>
+                            <td>@tag@if (z.Beginn is { } ab) {<small>@Zeiten.Uhrtext(ab) bis @Zeiten.Uhrtext(ab.AddMinutes(z.Minuten))</small>}</td>
                             <td>@(z.Wofuer ?? "–") @if (z.MeldungId is { } id) {<a class="nebenbei" asp-page="/Meldung" asp-route-id="@id">Meldung</a>}</td>
                             <td class="zahl">@Zeiten.Dauer(z.Minuten)</td>
                             <td>@if (z.AbgerechnetUm is { } um) {<span class="marke gut" title="@Ansicht.Zeit(um)">Abgerechnet</span>} else {<span class="leise">Offen</span>}</td>

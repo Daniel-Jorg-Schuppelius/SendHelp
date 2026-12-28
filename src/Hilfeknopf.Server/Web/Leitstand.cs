@@ -58,7 +58,7 @@ public sealed class Leitstand(Meldungen meldungen, Kunden kunden, Zeiten zeiten,
         var eigene = bausteine.Liste();
         return new Einzelansicht(e, kunde, computer, e.Meldung.AnyDesk.Count > 0 ? e.Meldung.AnyDesk : computer?.AnyDesk ?? [],
             laufwerke.Count > 0 ? laufwerke : computer?.Laufwerke ?? [], meldungen.VomSelbenComputer(e, 6), zeiten.ZurMeldung(id), uhren.Stand(id)) {
-            Termine = termine.ZumKunden(e.KundeId),
+            Termine = termine.ZumKunden(e.KundeId, jeReihe: true),
             Gespraech = meldungen.Gespraech(id),
             NeuerTermin = new(null, e.KundeId, id, ansicht.Terminvorschlag(null), e is { Herkunft: null, Meldung.Status: not MeldungsStatus.Erledigt }),
             Antworten = new(Bausteinart.Antwort, [.. eigene.Where(b => b.Art == Bausteinart.Antwort)], [], null),

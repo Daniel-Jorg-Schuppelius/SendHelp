@@ -209,7 +209,7 @@ public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren
         if (!erledigt && dauer is not null && minuten == ausUhr) {
             // Nur die Notiz gespeichert, die Arbeit geht weiter: Die Uhr behält ihre Zeit.
         } else if (dauer is { } m) {
-            zeiten.Eintragen(e.KundeId, id, ansicht.Heute, m, null);
+            zeiten.Eintragen(e.KundeId, id, ansicht.Heute, m, null, uhren.Beginn(id));
             uhren.Verwerfen(id);
         } else if (erledigt && string.IsNullOrEmpty(ausUhr)) {
             uhren.Abrechnen(id, e.KundeId); // Die Uhr lief erst nach dem Laden der Seite los.
@@ -245,14 +245,14 @@ public sealed class MeldungModel(Meldungen meldungen, Zeiten zeiten, Uhren uhren
         return RedirectToPage("/Meldung", null, new { id });
     }
 
-    public IActionResult OnPostZeit(Guid id, string? tag, int? minuten, string? wofuer) {
+    public IActionResult OnPostZeit(Guid id, string? tag, int? minuten, string? wofuer, string? beginn) {
         if (meldungen.Einzelheiten(id) is not { } e) {
             return NotFound();
         }
-        if (ansicht.ZeitPruefen(tag, minuten, wofuer) is { } fehler) {
+        if (ansicht.ZeitPruefen(tag, minuten, wofuer, beginn: beginn) is { } fehler) {
             return Zeigen(id, x => x with { Fehler = fehler });
         }
-        zeiten.Eintragen(e.KundeId, id, Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer);
+        zeiten.Eintragen(e.KundeId, id, Zeiten.TagLesen(tag)!.Value, minuten!.Value, wofuer, Zeiten.UhrLesen(beginn));
         return RedirectToPage("/Meldung", null, new { id }, "zeit");
     }
 

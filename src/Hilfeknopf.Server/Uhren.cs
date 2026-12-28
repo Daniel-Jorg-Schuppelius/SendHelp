@@ -3,7 +3,8 @@ using Microsoft.Data.Sqlite;
 namespace Hilfeknopf.Server;
 
 /// <param name="Dauer">Alles seit dem ersten Start, ohne die Pausen.</param>
-public sealed record Uhrstand(Guid MeldungId, string Kunde, TimeSpan Dauer, bool Laeuft) {
+/// <param name="OhnePauseSeit">Beginn, solange die Uhr noch nie angehalten wurde. Danach passt die Dauer zu keiner Uhrzeit mehr.</param>
+public sealed record Uhrstand(Guid MeldungId, string Kunde, TimeSpan Dauer, bool Laeuft, DateTime? OhnePauseSeit) {
     /// <summary>Auf ganze Minuten gerundet. Ein versehentlicher Klick von wenigen Sekunden zählt nicht.</summary>
     public int Minuten => Math.Min(Zeiten.MinutenHoechstens, (int)Math.Round(Dauer.TotalMinutes, MidpointRounding.AwayFromZero));
 }
@@ -58,13 +59,18 @@ public sealed class Uhren(Datenbank datenbank, Zeiten zeiten, Servicezeiten serv
         db.Ausfuehren("DELETE FROM uhren WHERE meldung_id = $id", ("$id", id.ToString()));
     }
 
+    /// <returns>Uhrzeit, zu der die Arbeit begann, wenn die Uhr heute und ohne Pause lief.</returns>
+    public TimeOnly? Beginn(Guid id) =>
+        Stand(id)?.OhnePauseSeit is { } seit && service.Ortszeit(seit) is var ort && ort.Date == service.Ortszeit(uhr.GetUtcNow().UtcDateTime).Date
+            ? TimeOnly.FromDateTime(ort) : null;
+
     /// <summary>Trägt die gelaufene Zeit ein, wenn eine Meldung ohne das Formular erledigt wird, etwa im Empfänger.</summary>
     public void Abrechnen(Guid id, long kunde) {
         if (Stand(id) is not { } stand) {
             return;
         }
         if (stand.Minuten > 0) {
-            zeiten.Eintragen(kunde, id, DateOnly.FromDateTime(service.Ortszeit(uhr.GetUtcNow().UtcDateTime)), stand.Minuten, null);
+            zeiten.Eintragen(kunde, id, DateOnly.FromDateTime(service.Ortszeit(uhr.GetUtcNow().UtcDateTime)), stand.Minuten, null, Beginn(id));
         }
         Verwerfen(id);
     }
@@ -76,6 +82,7 @@ public sealed class Uhren(Datenbank datenbank, Zeiten zeiten, Servicezeiten serv
     private Uhrstand Lesen(SqliteDataReader z) {
         long? seit = z.IsDBNull(2) ? null : z.GetInt64(2);
         return new Uhrstand(Guid.Parse(z.GetString(0)), z.GetString(1),
-            TimeSpan.FromMilliseconds(z.GetInt64(3) + (seit is { } s ? Math.Max(0, Jetzt - s) : 0)), seit is not null);
+            TimeSpan.FromMilliseconds(z.GetInt64(3) + (seit is { } s ? Math.Max(0, Jetzt - s) : 0)), seit is not null,
+            seit is { } start && z.GetInt64(3) == 0 ? DateTimeOffset.FromUnixTimeMilliseconds(start).UtcDateTime : null);
     }
 }

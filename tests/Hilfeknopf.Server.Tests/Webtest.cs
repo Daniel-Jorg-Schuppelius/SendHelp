@@ -43,7 +43,7 @@ public abstract partial class Webtest : IDisposable {
     protected static async Task<HttpResponseMessage> Absenden(HttpClient browser, string seite, string ziel, params (string, string)[] felder) {
         var schutz = Formularschutz().Match(await browser.GetStringAsync(seite)).Groups[1].Value;
         return await browser.PostAsync(ziel, new FormUrlEncodedContent(
-            felder.Append(("__RequestVerificationToken", schutz)).ToDictionary(f => f.Item1, f => f.Item2)));
+            felder.Append(("__RequestVerificationToken", schutz)).Select(f => KeyValuePair.Create(f.Item1, f.Item2))));
     }
 
     protected static Task<HttpResponseMessage> Anmelden(HttpClient browser, string kennwort, string code, string zurueck = "") =>

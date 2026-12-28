@@ -33,9 +33,23 @@
                     </form>
                 }
                 <p><a href="/termin/@(t.Id).ics">Für Outlook herunterladen</a></p>
-                <form method="post" asp-page="/Termin" asp-page-handler="Loeschen" asp-route-id="@t.Id">
+                @if (Model.Serie is { } s) {
+                    <div class="reihe-info">
+                        <h2>Wiederkehrend</h2>
+                        <p>@Ansicht.Rhythmus(s)@(s.Bis is { } bis ? $", bis {Ansicht.Datum(bis)}" : "").</p>
+                        @if (Model.Weitere.Count > 0) {
+                            <p>Danach:</p>
+                            <ul class="folgetermine">
+                                @foreach (var f in Model.Weitere.Take(6)) {<li><a href="/termin/@f.Id">@Ansicht.Terminzeit(f.Beginn)</a></li>}
+                            </ul>
+                            <p><a href="/termin/@(t.Id).ics?reihe=true">Alle kommenden für Outlook herunterladen</a></p>
+                        }
+                    </div>
+                }
+                <form method="post" asp-page="/Termin" asp-page-handler="Loeschen" asp-route-id="@t.Id" class="absagen">
                     @if (t is { Mitgeteilt: true, Mitteilbar: true, Erledigt: false }) {<p class="leise">Der Kunde liest dann in seiner Meldung, dass der Termin ausfällt.</p>}
-                    <button class="knopf gefahr">@(t.Erledigt ? "Entfernen" : "Absagen")</button>
+                    <button class="knopf gefahr">@(t.Erledigt ? "Entfernen" : Model.Serie is null ? "Absagen" : "Nur diesen absagen")</button>
+                    @if (Model.Serie is not null && !t.Erledigt) {<button class="knopf gefahr" name="folgende" value="true">Diesen und alle folgenden absagen</button>}
                 </form>
             </div>
         }

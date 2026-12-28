@@ -17,6 +17,13 @@ public sealed record Terminformular(long? Id, long? KundeId, Guid? MeldungId, st
     public bool Mitteilen { get; init; } = Mitteilbar;
     public string? Trotzdem { get; init; }
 
+    /// <summary>Null ohne Wiederholung.</summary>
+    public Takt? Takt { get; init; }
+    public string? Bis { get; init; }
+    public bool Verschieben { get; init; } = true;
+    public bool InReihe { get; init; }
+    public bool Folgende { get; init; }
+
     /// <summary>Leer, wenn der Kunde feststeht.</summary>
     public IReadOnlyList<Kunde> Kunden { get; init; } = [];
 
@@ -24,9 +31,13 @@ public sealed record Terminformular(long? Id, long? KundeId, Guid? MeldungId, st
 }
 
 /// <summary>Einen Termin anlegen, ändern, absagen und abhaken.</summary>
-public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kunden, Zeiten zeiten, Uhren uhren, Ansicht ansicht) : PageModel {
+public sealed class TerminModel(Termine termine, Serien serien, Meldungen meldungen, Kunden kunden, Zeiten zeiten, Uhren uhren, Ansicht ansicht) : PageModel {
     public Terminformular Formular { get; private set; } = null!;
     public Termin? Termin { get; private set; }
+
+    /// <summary>Die Reihe, zu der er gehört, und was in ihr noch kommt.</summary>
+    public Serie? Serie { get; private set; }
+    public IReadOnlyList<Termin> Weitere { get; private set; } = [];
     public string? Kunde { get; private set; }
     public string? Fehler { get; private set; }
 
@@ -46,7 +57,8 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
     }
 
     public IActionResult OnPost(
-        long? id, long? kunde, Guid? meldung, string? beginn, int? minuten, Terminart? art, string? titel, string? notiz, bool mitteilen, string? trotzdem) {
+        long? id, long? kunde, Guid? meldung, string? beginn, int? minuten, Terminart? art, string? titel, string? notiz, bool mitteilen, string? trotzdem,
+        Takt? takt, string? bis, bool verschieben, bool folgende) {
         if (id is not null && !Bestehenden(id.Value)) {
             return NotFound();
         }
@@ -58,7 +70,11 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
         var gewaehlt = bisher?.KundeId ?? e?.KundeId ?? kunde;
         Formular = new(id, gewaehlt, e?.Meldung.Id, beginn ?? "", Mitteilbar(e)) {
             Minuten = minuten ?? 0, Art = art is { } a && Enum.IsDefined(a) ? a : Terminart.VorOrt, Titel = titel, Notiz = notiz, Mitteilen = mitteilen,
+            Takt = takt is { } w && Enum.IsDefined(w) ? w : null, Bis = bis, Verschieben = verschieben, InReihe = Serie is not null, Folgende = folgende,
         };
+        takt = Formular.Takt;
+        var ende = Zeiten.TagLesen(bis);
+        folgende &= Serie is not null;
         var um = ansicht.AusEingabe(beginn)?.UtcDateTime;
         // Einen alten Termin darf man noch ergänzen, aber nichts Neues weit in die Vergangenheit legen.
         var erlaubt = um is { } u && (u == bisher?.Beginn || u > ansicht.Jetzt.UtcDateTime.AddDays(-1) && u < ansicht.Jetzt.UtcDateTime.AddYears(2));
@@ -66,10 +82,15 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
             : !erlaubt ? "Bitte eine Zeit in den nächsten zwei Jahren angeben."
             : minuten is not (>= 5 and <= Termine.MinutenHoechstens) ? "Bitte eine Dauer wählen."
             : titel?.Length > Termine.TitelZeichen || notiz?.Length > KundenGrenzen.Notiz ? "Ein Eintrag ist zu lang."
+            : takt is not null && !string.IsNullOrEmpty(bis) && (ende is null || ende < ansicht.Tag(um!.Value)) ? "Der letzte Tag muss nach dem Beginn liegen."
+            : Serie is { } s && !folgende && (takt != s.Takt || ende != s.Bis || verschieben != s.Verschieben)
+                ? "Die Wiederholung ändert sich nur, wenn die Änderung für diesen und alle folgenden gilt. Bitte unten auswählen."
             : null;
-        var gewarnt = string.Create(CultureInfo.InvariantCulture, $"{beginn}+{minuten}");
-        if (Fehler is null && trotzdem != gewarnt && termine.Ueberschneidungen(um!.Value, minuten!.Value, id) is [var schon, ..]) {
-            Fehler = $"Um diese Zeit liegt schon: {ansicht.Terminzeit(schon.Beginn)} bis {ansicht.Uhr(schon.Ende)}, {schon.Kunde}. Zum Speichern bitte noch einmal bestätigen.";
+        var gewarnt = string.Create(CultureInfo.InvariantCulture, $"{beginn}+{minuten}{(takt is null ? "" : $"+{takt}+{bis}+{verschieben}+{folgende}")}");
+        var reiheNeu = takt is not null && (Serie is null || folgende);
+        if (Fehler is null && trotzdem != gewarnt && Bedenken(um!.Value, minuten!.Value, id, folgende ? Serie?.Id : null,
+                reiheNeu ? serien.Vorschau(um.Value, takt!.Value, verschieben, ende) : [], bisher?.Beginn) is { } bedenken) {
+            Fehler = $"{bedenken} Zum Speichern bitte noch einmal bestätigen.";
             Formular = Formular with { Trotzdem = gewarnt };
         }
         if (Fehler is not null) {
@@ -78,11 +99,33 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
         if (termine.Speichern(id, gewaehlt!.Value, e?.Meldung.Id, um!.Value, minuten!.Value, Formular.Art, titel, notiz) is not { } nummer) {
             return NotFound();
         }
+        if (folgende) {
+            serien.AbHierAendern(nummer, bisher!.Beginn, takt, verschieben, ende);
+        } else if (reiheNeu) {
+            serien.Beginnen(nummer, takt!.Value, verschieben, ende);
+        }
         if (mitteilen && Formular.Mitteilbar) {
             meldungen.TerminMitteilen(e!.Meldung.Id, ansicht.Terminhinweis(um.Value, Formular.Art));
             termine.MitgeteiltSetzen(nummer);
         }
         return id is null && e is not null ? RedirectToPage("/Meldung", new { id = e.Meldung.Id }) : Woche(um.Value);
+    }
+
+    /// <param name="weitere">Alle folgenden Termine, wenn eine Reihe daraus wird.</param>
+    /// <returns>Was man vor dem Speichern wissen sollte, oder null.</returns>
+    private string? Bedenken(DateTime um, int minuten, long? id, long? serie, List<DateTime> weitere, DateTime? bisher) {
+        var saetze = new List<string>();
+        if (termine.Ueberschneidungen(um, minuten, id, serie) is [var schon, ..]) {
+            saetze.Add($"Um diese Zeit liegt schon: {ansicht.Terminzeit(schon.Beginn)} bis {ansicht.Uhr(schon.Ende)}, {schon.Kunde}.");
+        }
+        if (um != bisher && ansicht.Frei(ansicht.Tag(um)) is { } frei) {
+            saetze.Add($"Am {Ansicht.Datum(ansicht.Tag(um))} ist frei: {frei}.");
+        }
+        var spaeter = weitere.SelectMany(w => termine.Ueberschneidungen(w, minuten, id, serie).Take(1)).ToList();
+        if (spaeter.Count > 0) {
+            saetze.Add($"{(spaeter.Count == 1 ? "Eine Wiederholung überschneidet" : $"{spaeter.Count} Wiederholungen überschneiden")} sich mit anderen Terminen, zuerst {ansicht.Terminzeit(spaeter[0].Beginn)}, {spaeter[0].Kunde}.");
+        }
+        return saetze.Count == 0 ? null : string.Join(' ', saetze);
     }
 
     public IActionResult OnPostErledigt(long id, string? minuten) {
@@ -99,17 +142,22 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
             termine.ErledigtSetzen(id);
             if (dauer is { } d) {
                 var tag = ansicht.Tag(t.Beginn);
-                zeiten.Eintragen(t.KundeId, t.MeldungId, tag > ansicht.Heute ? ansicht.Heute : tag, d, t.Titel);
+                // Vorzeitig Abgehaktes fand nicht zur geplanten Zeit statt.
+                var frueher = t.Beginn > ansicht.Jetzt.UtcDateTime;
+                zeiten.Eintragen(t.KundeId, t.MeldungId, tag > ansicht.Heute ? ansicht.Heute : tag, d, t.Titel, frueher ? null : ansicht.Uhrzeit(t.Beginn));
             }
         }
         return t.MeldungId is { } m ? RedirectToPage("/Meldung", new { id = m }) : Woche(t.Beginn);
     }
 
-    public IActionResult OnPostLoeschen(long id) {
+    public IActionResult OnPostLoeschen(long id, bool folgende) {
         if (!Bestehenden(id)) {
             return NotFound();
         }
         var t = Termin!;
+        if (folgende) {
+            serien.AbHierAbsagen(id);
+        }
         termine.Loeschen(id);
         if (t is { Mitgeteilt: true, Mitteilbar: true, Erledigt: false, MeldungId: { } m }) {
             meldungen.TerminMitteilen(m, $"Der Termin am {ansicht.Terminlang(t.Beginn)} fällt aus.");
@@ -124,8 +172,13 @@ public sealed class TerminModel(Termine termine, Meldungen meldungen, Kunden kun
             return false;
         }
         (Termin, Kunde) = (t, t.Kunde);
+        if (t.SerieId is { } reihe) {
+            Serie = serien.Lesen(reihe);
+            Weitere = [.. termine.DerReihe(reihe).Where(w => w.Id != id && w.Beginn > t.Beginn)];
+        }
         Formular = new(id, t.KundeId, t.MeldungId, ansicht.Eingabe(t.Beginn), t.Mitteilbar) {
             Minuten = t.Minuten, Art = t.Art, Titel = t.Titel, Notiz = t.Notiz, Mitteilen = t is { Mitteilbar: true, Mitgeteilt: true },
+            Takt = Serie?.Takt, Bis = Serie?.Bis is { } bis ? Zeiten.Tagestext(bis) : null, Verschieben = Serie?.Verschieben ?? true, InReihe = Serie is not null,
         };
         Minutenvorschlag = t.MeldungId is { } m && (zeiten.ZurMeldung(m).Count > 0 || uhren.Stand(m) is not null) ? null : t.Minuten;
         return true;

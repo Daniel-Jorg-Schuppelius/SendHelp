@@ -40,6 +40,7 @@ public static class KundenGrenzen {
     public const int Anschrift = 500;
     public const int Aufgabe = 100;
     public const int Personen = 30;
+    public const int Projekt = 200;
 }
 
 /// <summary>Die Kundenakte. Alles darin schreibt der Betreuer, nur die Angaben zu den Computern kommen aus Meldungen.</summary>
@@ -90,6 +91,17 @@ public sealed partial class Kunden(Datenbank datenbank) {
             ("$anschrift", Leer(s.Anschrift)), ("$notiz", Leer(s.Notiz)));
         tx.Commit();
         return null;
+    }
+
+    /// <summary>Projekte in workDiary, zu denen die Zeiten eines Kunden gehören. Kunden ohne Angabe fehlen.</summary>
+    public Dictionary<long, string> Projekte() {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen("SELECT id, projekt FROM kunden WHERE projekt IS NOT NULL", z => (z.GetInt64(0), z.GetString(1))).ToDictionary();
+    }
+
+    public void ProjektSetzen(long id, string? projekt) {
+        using var db = datenbank.Oeffnen();
+        db.Ausfuehren("UPDATE kunden SET projekt = $projekt WHERE id = $id", ("$id", id), ("$projekt", Leer(projekt)));
     }
 
     public List<Kontaktperson> Personen(long kunde) {

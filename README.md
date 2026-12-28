@@ -61,14 +61,16 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 | Leitstand | Links alles Offene mit überfälligen Rückrufen zuerst und heute Erledigtes, in der Mitte die gewählte Meldung mit Anrufen, AnyDesk, Uhr, Rückruf und Abschluss, rechts Kunde, Computer und frühere Meldungen |
 | Neue Meldung | Anrufe, Mails und Gespräche selbst notieren, mit oder ohne Computer |
 | Meldungen | Offene oder alle, Suche über Text, Notiz, Hinweis, Nachrichten, Kunde, Computer und Benutzer, Filter nach Kunde, Dringlichkeit und Stand, einzelne Woche per Klick im Graphen |
-| Termine | Woche mit Terminen und zugesagten Rückrufen, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
+| Termine | Woche mit Terminen und zugesagten Rückrufen, einmalig oder wiederkehrend, anlegen, ändern, absagen, Zeit übernehmen, Datei für Outlook |
 | Kunden | Anlegen, Name, Anschrift, mehrere Ansprechpartner, Notiz, Computer mit AnyDesk und Laufwerken, Verlauf, Zeiten ohne Meldung |
 | Einstellungen eines Kunden | Kundencodes für eine Stunde, einen Tag oder eine Woche, PCs und ihre Benutzer sperren oder löschen, Name im Anruf, Anruf nachts, Kunden löschen |
 | Computer | Alle PCs aller Kunden: volle Laufwerke, ausstehende Neustarts und solche, die sich 14 Tage nicht gemeldet haben |
-| Zeiten | Je Monat und Kunde oder alles noch nicht Abgerechnete, ändern, als abgerechnet markieren, auch als CSV für Excel |
+| Zeiten | Je Monat und Kunde oder alles noch nicht Abgerechnete, ändern, als abgerechnet markieren, auch als CSV für Excel oder als Datei für workDiary |
 | Auswertung | Meldungen je Woche und Kunde, Zeit je Monat, Vergleich mit dem Vormonat |
 | Suchen (Strg+K) | Kunden, Ansprechpartner, Telefonnummern in jeder Schreibweise, Computer und Meldungen |
 | Textbausteine | Antworten an Kunden und Lösungen für die Notiz, in der Meldung mit einem Klick einzufügen; zu erreichen über Verwaltung und Meldung |
+| Servicezeiten | Tage, Uhrzeiten, Feiertage nach Bundesland, Urlaub, Hinweis für Kunden; zu erreichen über Verwaltung |
+| Zugriffe | Adressen, die den Dienst aufgerufen haben, mit Zugang, falschen Anmeldungen und einzelnen Anfragen; zu erreichen über Verwaltung |
 | Verwaltung | Empfänger, Testanruf, Testmail, Stand der Sicherung |
 
 - Löschen und das Einrichten eines Empfängers verlangen einen frischen Einmalcode. Der von der Anmeldung gilt nicht noch einmal.
@@ -87,6 +89,13 @@ sofort. Nach zehn Fehlversuchen ist die Adresse für 15 Minuten gesperrt.
 - Auf Wunsch liest der Kunde den Termin als Hinweis in seiner Meldung. Damit gilt sie als gesehen und ein zugesagter Rückruf
   als eingelöst. Auch eine Absage steht dann dort. „Worum geht es“ und die Notiz sieht er nie.
 - Termine bleiben ein Jahr (`Loeschfristen:Termin`). In die Datei für Outlook kommen Kunde, Titel und Notiz, nie der Meldungstext.
+- Wiederkehrende Termine legt der Dienst 400 Tage im Voraus an. Am 31. beginnende fallen in kurzen Monaten auf den letzten Tag.
+  Liegt einer auf einem freien Tag, rückt er auf Wunsch auf den nächsten Arbeitstag, und fällt aus, wenn der nächste der Reihe
+  dann schon dran wäre. Spätere Änderungen an Servicezeiten und Urlaub verschieben bereits angelegte Termine nicht.
+- „Diesen und alle folgenden“ ändert auch später einzeln Angepasste. Einzeln Abgesagte bleiben abgesagt, solange Tag und Rhythmus gleich bleiben.
+- Die Datei für workDiary passt zum Import „Projektzeiten“. Jede Zeit trägt eine feste Kennung, zweimal eingelesen entsteht nichts
+  doppelt. Fehlt eine Uhrzeit, schlägt der Dienst den nächsten freien Platz ab Beginn der Servicezeit vor und trägt ihn beim
+  Herunterladen ein. Als abgerechnet gelten die Zeiten erst nach „Als abgerechnet markieren“.
 - Der Suchbegriff steht verschlüsselt in einem Cookie und nicht in der Adresse, damit er nicht im Protokoll des Webservers landet.
 - Den Stand der Sicherung liest der Dienst am Zeitstempel von `letzte-sicherung` neben der Datenbank ab. Das Skript
   `betrieb/hilfeknopf-tresor` setzt ihn nach jeder geprüften Sicherung.
@@ -116,7 +125,10 @@ Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links ei
 ## Einstellungen des Dienstes
 
 Sie stehen in `src/Hilfeknopf.Server/appsettings.json`: Adresse, Pfad der Datenbank, Grenzwerte und
-Servicezeiten. Ein relativer Pfad zählt ab dem Ordner des Programms. Feiertage kennt der Dienst nicht, dafür gibt es das Feld `Hinweis`.
+Servicezeiten. Ein relativer Pfad zählt ab dem Ordner des Programms. Die Servicezeiten
+von dort gelten nur, bis auf der Webseite unter Verwaltung zum ersten Mal andere gespeichert werden. Feiertage zählen erst, wenn dort ein
+Bundesland gewählt ist. Örtliche, etwa das Augsburger Friedensfest, trägt man als freien Tag ein. An freien Tagen ruft Dringendes nur bei
+Kunden mit „Anruf nachts“ an.
 
 ## Anruf und E-Mail
 
@@ -216,7 +228,8 @@ Sicherungen bleibt Gelöschtes noch bis zu 14 Tage länger.
 Der Dienst schreibt jede Anfrage mit Zeit, IP-Adresse des Besuchers, Methode, Pfad und Ergebnis nach
 `daten/protokoll/zugriff-<Tag>.log`. Angaben nach dem Fragezeichen fehlen absichtlich. Hinter einem Proxy steht dort nur dann
 die echte Adresse, wenn er in `VertrauteProxys` eingetragen ist. Die Frist steht unter `Loeschfristen:Zugriff`. Ab 100 MB am
-Tag schreibt der Dienst nicht weiter und warnt im Journal.
+Tag schreibt der Dienst nicht weiter und warnt im Journal. Ansehen lässt es sich auf der Webseite unter Verwaltung, „Zugriffe“.
+Sie zeigt nur an und löscht nichts.
 
 ```bash
 grep -h ' 203.0.113.7 ' daten/protokoll/*.log                # Was hat diese Adresse gemacht?

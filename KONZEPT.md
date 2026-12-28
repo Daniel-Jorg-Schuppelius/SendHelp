@@ -72,7 +72,7 @@ Ist der Empfänger nicht verbunden, etwa weil der PC aus ist, geht es ohne Warte
 Meldungen lösen sofort den Anruf aus, alle anderen eine E-Mail.
 
 Außerhalb der Servicezeiten steht schon im Meldefenster, wann wieder jemand liest. Ob dringende
-Meldungen dann trotzdem einen Anruf auslösen, wird je Kunde eingestellt.
+Meldungen dann trotzdem einen Anruf auslösen, wird je Kunde eingestellt. Feiertage und Urlaub zählen als außerhalb.
 
 ### Der Anruf
 

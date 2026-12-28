@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hilfeknopf.Vertrag\Hilfeknopf.Vertrag.csproj" />
     <EmbeddedResource Include="Web\uebersicht.css" LogicalName="uebersicht.css" />
+    <EmbeddedResource Include="Web\symbol.svg" LogicalName="symbol.svg" />
     <EmbeddedResource Include="Web\hilfeknopf.js" LogicalName="hilfeknopf.js" />
   </ItemGroup>
 

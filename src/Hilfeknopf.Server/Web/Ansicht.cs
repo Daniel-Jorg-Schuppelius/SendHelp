@@ -29,7 +29,37 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
 
     public static string Kurzdatum(DateOnly tag) => tag.ToString("dd.MM.", Deutsch);
 
-    public static string Wochentag(DateOnly tag) => Wochentage[(int)tag.DayOfWeek];
+    public static string Wochentag(DateOnly tag) => Wochentag(tag.DayOfWeek);
+
+    public static string Wochentag(DayOfWeek tag) => Wochentage[(int)tag];
+
+    public static string Takttext(Takt takt) => takt switch {
+        Takt.Woche => "Jede Woche",
+        Takt.ZweiWochen => "Alle zwei Wochen",
+        Takt.Monat => "Jeden Monat am selben Tag",
+        Takt.MonatWochentag => "Jeden Monat am selben Wochentag",
+        Takt.Quartal => "Alle drei Monate",
+        Takt.Halbjahr => "Alle sechs Monate",
+        _ => "Jedes Jahr",
+    };
+
+    /// <summary>Genauer als in der Auswahl: Jeden Monat am 15. oder Jeden 2. Dienstag im Monat.</summary>
+    public static string Rhythmus(Serie s) {
+        var tag = DateOnly.FromDateTime(s.Beginn);
+        var wochentag = Wochentag(tag);
+        return s.Takt switch {
+            Takt.Woche => $"Jeden {wochentag}",
+            Takt.ZweiWochen => $"Alle zwei Wochen am {wochentag}",
+            Takt.MonatWochentag => $"Jeden {(tag.Day > 28 ? "letzten" : $"{(tag.Day - 1) / 7 + 1}.")} {wochentag} im Monat",
+            Takt.Jahr => $"Jedes Jahr am {tag.Day}. {Monatsnamen[tag.Month - 1]}",
+            _ => $"{(s.Takt == Takt.Monat ? "Jeden Monat" : Takttext(s.Takt))} am {tag.Day}.{(tag.Day > 28 ? " oder am letzten Tag" : "")}",
+        };
+    }
+
+    /// <returns>Name des Feiertags oder Urlaubs, oder null.</returns>
+    public string? Frei(DateOnly tag) => zeiten.Frei(tag);
+
+    public TimeOnly Uhrzeit(DateTime utc) => TimeOnly.FromDateTime(Ortszeit(utc));
 
     public static DateOnly Montag(DateOnly tag) => tag.AddDays(-((int)tag.DayOfWeek + 6) % 7);
 
@@ -77,9 +107,10 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
 
     /// <returns>Was an einer Zeiteingabe nicht stimmt, oder null.</returns>
     /// <param name="bisher">Beim Ändern der alte Tag: Er darf bleiben, auch wenn er schon länger her ist.</param>
-    public string? ZeitPruefen(string? tag, int? minuten, string? wofuer, DateOnly? bisher = null) =>
+    public string? ZeitPruefen(string? tag, int? minuten, string? wofuer, DateOnly? bisher = null, string? beginn = null) =>
         minuten is not (>= 1 and <= Zeiten.MinutenHoechstens) ? "Bitte 1 bis 1440 Minuten angeben."
         : Zeiten.TagLesen(tag) is not { } t || t != bisher && (t > Heute || t < Heute.AddYears(-1)) ? "Der Tag muss im letzten Jahr liegen."
+        : !string.IsNullOrEmpty(beginn) && Zeiten.UhrLesen(beginn) is null ? "Die Uhrzeit stimmt nicht."
         : wofuer?.Length > Zeiten.WofuerZeichen ? "Der Text zur Zeit ist zu lang."
         : null;
 
@@ -97,13 +128,14 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
     /// <summary>Neun Uhr am nächsten Tag mit Service, freitags also am Montag.</summary>
     public DateTime NaechsterMorgen() {
         var tag = Heute.AddDays(1);
-        while (zeiten.Tage.Length > 0 && !zeiten.Tage.Contains(tag.DayOfWeek)) {
+        for (var i = 0; i < 400 && zeiten.Tage.Length > 0 && !zeiten.IstServicetag(tag); i++) {
             tag = tag.AddDays(1);
         }
         return tag.ToDateTime(new TimeOnly(9, 0));
     }
 
-    public string NaechsterMorgenText() => NaechsterMorgen() is var t && DateOnly.FromDateTime(t) == Heute.AddDays(1) ? "Morgen 9:00" : $"{Wochentage[(int)t.DayOfWeek]} 9:00";
+    public string NaechsterMorgenText() => NaechsterMorgen() is var t && DateOnly.FromDateTime(t) is var tag && tag == Heute.AddDays(1) ? "Morgen 9:00"
+        : $"{Wochentage[(int)t.DayOfWeek]}{(tag > Heute.AddDays(6) ? $" {Kurzdatum(tag)}" : "")} 9:00"; // Nach einem Urlaub sagt der Wochentag allein zu wenig.
 
     /// <summary>Die Knöpfe für schnelle Zusagen. Gerechnet wird beim Klick, die Seite kann schon länger offen sein.</summary>
     public DateTimeOffset? Schnellzusage(string? wann) => wann switch {
@@ -233,6 +265,8 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
         app.MapRazorPages();
         app.MapGet("/uebersicht.css", () => Results.Stream(
             typeof(Ansicht).Assembly.GetManifestResourceStream("uebersicht.css")!, "text/css; charset=utf-8"));
+        app.MapGet("/favicon.ico", () => Results.Stream(
+            typeof(Ansicht).Assembly.GetManifestResourceStream("symbol.svg")!, "image/svg+xml"));
         app.MapGet("/hilfeknopf.js", () => Results.Stream(
             typeof(Ansicht).Assembly.GetManifestResourceStream("hilfeknopf.js")!, "text/javascript; charset=utf-8"));
         app.MapGet("/live", async (string? marke, Live live, HttpContext http) => Results.Text(await live.Warten(marke, http.RequestAborted))).RequireAuthorization();
@@ -241,8 +275,9 @@ public sealed class Ansicht(Servicezeiten zeiten, TimeProvider uhr) {
             : Zeiten.TagLesen(monat + "-01") is { } tag
             ? Results.File(Zeiten.AlsCsv(zeiten.Monat(tag, kunde)), "text/csv; charset=utf-8", $"zeiten-{monat}.csv")
             : Results.NotFound()).RequireAuthorization();
-        app.MapGet("/termin/{id:long}.ics", (long id, Termine termine) => termine.Lesen(id) is { } t
-            ? Results.File(termine.AlsKalender(t), "text/calendar; charset=utf-8", "termin.ics")
+        app.MapGet("/termin/{id:long}.ics", (long id, bool? reihe, Termine termine) => termine.Lesen(id) is { } t
+            ? Results.File(reihe is true && t.SerieId is { } serie ? termine.AlsKalender(termine.DerReihe(serie)) : termine.AlsKalender(t),
+                "text/calendar; charset=utf-8", reihe is true ? "termine.ics" : "termin.ics")
             : Results.NotFound()).RequireAuthorization();
         app.MapGet("/meldung/{id:guid}/bild", (Guid id, Meldungen meldungen) =>
             meldungen.Bild(id) is { } bild ? Results.Bytes(bild.Daten, bild.Typ) : Results.NotFound()).RequireAuthorization();

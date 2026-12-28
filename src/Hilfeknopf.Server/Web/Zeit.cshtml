@@ -13,7 +13,7 @@
 <div class="karte formular schmal">
     @if (z.AbgerechnetUm is { } um) {
         <p><span class="marke gut">Abgerechnet</span> @Ansicht.Zeit(um)</p>
-        <p>@Zeiten.Dauer(z.Minuten) @z.Wofuer</p>
+        <p>@Zeiten.Dauer(z.Minuten)@(z.Beginn is { } um1 ? $", ab {Zeiten.Uhrtext(um1)} Uhr" : "") @z.Wofuer</p>
         <p class="leise">Abgerechnete Zeiten lassen sich nicht ändern. Nimm dafür erst „abgerechnet“ zurück.</p>
         <form method="post" asp-page-handler="Oeffnen" asp-route-id="@z.Id" class="knoepfe">
             <input type="hidden" name="zurueck" value="@Model.Zurueck">
@@ -26,6 +26,7 @@
             <div class="reihe">
                 <label>Minuten <input name="minuten" type="number" min="1" max="@Zeiten.MinutenHoechstens" value="@Model.Minuten" required></label>
                 <label>Tag <input name="tag" type="date" value="@Model.Tag" max="@Zeiten.Tagestext(Ansicht.Heute)" required></label>
+                <label>Beginn (freiwillig) <input name="beginn" type="time" value="@Model.Beginn"></label>
             </div>
             <label>Wofür (freiwillig, steht in der Liste) <input name="wofuer" value="@Model.Wofuer" maxlength="@Zeiten.WofuerZeichen"></label>
             <div class="knoepfe">

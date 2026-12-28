@@ -69,6 +69,7 @@ p.rechts > .knopf { margin-left: .5rem; }
 main .warnzeile, main .kundennotiz { max-width: none; }
 .warnzeile, .kundennotiz { background: var(--gelbgrund); color: var(--gelb); border-radius: 8px; padding: .55rem .9rem; }
 .kundennotiz { white-space: pre-wrap; overflow-wrap: anywhere; width: fit-content; }
+.gespeichert { width: fit-content; background: var(--gruengrund); color: var(--gruen); border-radius: 8px; padding: .55rem .9rem; }
 .warnzeile a { color: inherit; margin-left: .4rem; }
 .einmalig { display: grid; gap: .4rem; background: var(--gruengrund); color: var(--gruen); border-radius: 10px; padding: 1rem 1.1rem; margin: 0 0 1.25rem; }
 .einmalig code { font: 600 1.15rem/1.4 Consolas, monospace; overflow-wrap: anywhere; user-select: all; color: var(--text); }
@@ -216,6 +217,11 @@ blockquote small { display: block; }
 .woche h2 { display: flex; justify-content: space-between; margin: 0 0 .25rem; font-size: 1rem; }
 .woche h2 span { font-weight: 400; color: var(--leise); }
 .woche .heute h2 { color: var(--akzent); }
+.freier-tag { margin: 0; padding: .3rem .65rem; border-radius: 8px; background: var(--gelbgrund); color: var(--gelb); font-size: .9rem; }
+.reihe-info h2 { margin: 0 0 .3rem; font-size: 1rem; }
+.reihe-info p { margin: .3rem 0; }
+.folgetermine { margin: .3rem 0 .6rem; padding: 0; list-style: none; line-height: 1.8; }
+.absagen { display: grid; justify-items: start; gap: .5rem; }
 .eintrag { display: grid; padding: .5rem .65rem; border-radius: 8px; background: var(--gewaehlt); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .eintrag:hover, .dazu:hover { outline: 1px solid var(--akzent); }
 .eintrag .zeit { margin: 0; color: inherit; font-size: .9rem; }
@@ -362,6 +368,14 @@ details th { width: 35%; font-weight: 400; color: var(--leise); }
 
 /* Kundenakte: links Computer und Verlauf, rechts zum Nachschlagen */
 .akte { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; align-items: start; gap: 1.25rem; margin-top: 1rem; }
+.uebergabe { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; align-items: start; gap: 1.25rem; }
+@media (max-width: 75rem) { .uebergabe { grid-template-columns: minmax(0, 1fr); } }
+.rollbar-innen { overflow-x: auto; }
+.anfrage { overflow-wrap: anywhere; font: .9rem/1.5 Consolas, monospace; }
+.besucher td, .besucher th { vertical-align: middle; }
+@media (min-width: 48rem) { .besucher .zahl + .fest { padding-left: 1.5rem; } }
+.feiertage { grid-template-columns: 9rem minmax(0, 1fr); }
+button:disabled { opacity: .55; cursor: not-allowed; }
 .haupt-spalten, .neben-spalte { display: grid; align-items: start; gap: 1.25rem; min-width: 0; }
 .neben-spalte details { border: 0; padding: .5rem 0 0; }
 .neben-spalte summary { font-weight: 400; color: var(--akzent); }

@@ -25,7 +25,13 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true)
 
 var grenzwerte = builder.Configuration.GetSection("Grenzwerte").Get<Grenzwerte>() ?? new Grenzwerte();
 builder.Services.AddSingleton(grenzwerte);
-builder.Services.AddSingleton(builder.Configuration.GetSection("Servicezeiten").Get<Servicezeiten>() ?? new Servicezeiten());
+builder.Services.AddSingleton<Ablage>();
+builder.Services.AddSingleton(dienste => {
+    var zeiten = builder.Configuration.GetSection("Servicezeiten").Get<Servicezeiten>() ?? new Servicezeiten();
+    new Servicespeicher(dienste.GetRequiredService<Datenbank>(), dienste.GetRequiredService<Ablage>(), zeiten).Laden();
+    return zeiten;
+});
+builder.Services.AddSingleton<Servicespeicher>();
 builder.Services.AddSingleton(TimeProvider.System);
 var datenbankpfad = Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Datenbank"] ?? "daten/hilfeknopf.db");
 builder.Services.AddSingleton(new Datenbank(datenbankpfad));
@@ -34,7 +40,10 @@ builder.Services.AddSingleton<Zugaenge>();
 builder.Services.AddSingleton<Meldungen>();
 builder.Services.AddSingleton<Kunden>();
 builder.Services.AddSingleton<Zeiten>();
+builder.Services.AddSingleton<Uebergabe>();
 builder.Services.AddSingleton<Termine>();
+builder.Services.AddSingleton<Serien>();
+builder.Services.AddHostedService<Serienpflege>();
 builder.Services.AddSingleton<Uhren>();
 builder.Services.AddSingleton<Bausteine>();
 builder.Services.AddSingleton<Live>();

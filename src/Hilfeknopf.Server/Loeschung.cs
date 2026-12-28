@@ -99,6 +99,9 @@ public sealed class Loeschung(Datenbank datenbank, Loeschfristen fristen, Zugrif
             var sitzungen = db.Ausfuehren("DELETE FROM sitzungen WHERE gueltig_bis <= $jetzt", ("$jetzt", jetzt.Millisekunden()));
             var zeiten = db.Ausfuehren("DELETE FROM zeiten WHERE tag <= $zeit", ("$zeit", Zeiten.Tagestext(DateOnly.FromDateTime(jetzt.AddDays(-fristen.Zeit)))));
             var termine = db.Ausfuehren("DELETE FROM termine WHERE beginn <= $termin", Vor("$termin", fristen.Termin));
+            // Beendete Reihen, von denen kein Termin mehr übrig ist.
+            db.Ausfuehren("DELETE FROM serien WHERE bis < $heute AND NOT EXISTS (SELECT 1 FROM termine t WHERE t.serie_id = serien.id)",
+                ("$heute", Zeiten.Tagestext(DateOnly.FromDateTime(jetzt))));
             ergebnis = new Geloescht(bilder, diagnosen, meldungen, sitzungen, plaetze, zeiten, termine, geraete);
             tx.Commit();
         }
