@@ -10,18 +10,21 @@ namespace SendHelp.Oberflaeche;
 internal sealed class Computerblatt : ScrollHostPanel {
     /// <summary>Drucker und Ereignisse können Dutzende sein. Mehr zeigt erst ein Klick.</summary>
     private const int Zuerst = 5;
+    /// <summary>Steht als Angabe da, bis ein Abschnitt gelesen ist.</summary>
+    public const string Liest = "wird gelesen …";
     private const TextFormatFlags Einzeilig = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
     private const TextFormatFlags Mehrzeilig = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
     private static readonly Font Schrift = Dpi.Font("Segoe UI", 9.75F), Fett = Dpi.Font("Segoe UI Semibold", 9.75F), Nummernschrift = Dpi.Font("Segoe UI Semibold", 15F);
-    private static readonly int Rand = Dpi.S(16), Luecke = Dpi.S(12), Kopfhoehe = Dpi.S(42), Zeile = Dpi.S(18), Balken = Dpi.S(6);
+    private static readonly int Rand = Dpi.S(16), Luecke = Dpi.S(12), Kopfhoehe = Dpi.S(42), Zeile = Dpi.S(18), Balken = Dpi.S(6), Kachelhoehe = Dpi.S(72);
 
-    private sealed record Karte(string Schluessel, string Titel, IconKind Symbol, IReadOnlyList<Systemzeile> Zeilen);
+    private sealed record Karte(string Schluessel, string Titel, IconKind Symbol, IReadOnlyList<Systemzeile> Zeilen, bool Kachel = false);
 
     /// <param name="Angabe">Fehlt bei "Alle zeigen".</param>
     private sealed record Platz(int Karte, Systemzeile? Angabe, Rectangle Lage, string Text);
 
     private readonly System.Windows.Forms.Timer _kopiert = new() { Interval = 1500 };
     private readonly HashSet<string> _offen = [];
+    private readonly bool _mitUeberblick;
     private IReadOnlyList<DiagnoseGruppe> _gruppen = [];
     private IReadOnlyList<string> _hinweise = [];
     private Karte[] _karten = [];
@@ -30,7 +33,9 @@ internal sealed class Computerblatt : ScrollHostPanel {
     private string _leer = "";
     private int _unter = -1, _gewaehlt = -1, _fertig = -1;
 
-    public Computerblatt() {
+    /// <param name="mitUeberblick">Oben stehen Nummer, Name und Zustand als Kacheln, damit niemand danach suchen muss. Der Empfänger hat dafür seinen Kopf.</param>
+    public Computerblatt(bool mitUeberblick = false) {
+        _mitUeberblick = mitUeberblick;
         SetStyle(ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         (AutoScroll, TabStop, AccessibleName) = (true, true, "Technische Angaben");
         _kopiert.Tick += (_, _) => {
@@ -50,9 +55,35 @@ internal sealed class Computerblatt : ScrollHostPanel {
             return; // Sonst spränge die Ansicht bei jeder Nachfrage nach oben.
         }
         (_gruppen, _leer, _hinweise, _unter, _gewaehlt, _fertig) = (gruppen, leer, hinweise, -1, -1, -1);
-        _karten = [.. gruppen.Where(g => g.Werte.Count > 0).Select(g => new Karte(g.Schluessel, g.Titel, Symbol(g.Schluessel), Systemzeile.Deuten(g)))];
+        _karten = [.. _mitUeberblick ? Ueberblick(gruppen, hinweise) : [], .. gruppen.Where(g => g.Werte.Count > 0).Select(g => new Karte(g.Schluessel, g.Titel, Symbol(g.Schluessel), Systemzeile.Deuten(g)))
+            .Where(k => !(_mitUeberblick && k is { Schluessel: DiagnoseSchluessel.Fernwartung, Zeilen: [{ Gross: true, Stand: Systemstand.Normal }] }))]; // Steht schon oben.
         Rechnen();
     }
+
+    private static IEnumerable<Karte> Ueberblick(IReadOnlyList<DiagnoseGruppe> gruppen, IReadOnlyList<string> hinweise) {
+        IReadOnlyList<Systemzeile> Zeilen(string schluessel) => gruppen.FirstOrDefault(g => g.Schluessel == schluessel) is { } g ? Systemzeile.Deuten(g) : [];
+        static Karte Kachel(string titel, Systemzeile zeile, IconKind symbol = IconKind.Copy) => new("überblick", titel, symbol, [zeile with { Name = titel, Gross = true }], Kachel: true);
+
+        var liest = gruppen.Any(g => g.Werte is [{ Name: Liest }]);
+        var nummern = Zeilen(DiagnoseSchluessel.Fernwartung);
+        var nummer = nummern.FirstOrDefault(z => z is { Gross: true, Stand: Systemstand.Normal }) ?? nummern.FirstOrDefault(z => z.Gross);
+        var name = Zeilen(DiagnoseSchluessel.Geraet).FirstOrDefault(z => z.Name == "Rechnername");
+        if (nummer is not null || nummern.Count > 0) {
+            yield return Kachel("AnyDesk-Nummer", nummer ?? new Systemzeile("", nummern[0].Name == Liest ? Liest : nummern[0].Wert, "", Systemstand.Leise, null, nummern[0].Wert));
+        }
+        yield return Kachel("Computername", name ?? new Systemzeile("", Environment.MachineName, "", Systemstand.Normal, null, Environment.MachineName));
+        var zustand = hinweise.Count switch {
+            0 => liest ? "wird geprüft …" : Ungeprueft(gruppen) ? "Nicht alles prüfbar" : "Nichts auffällig",
+            1 => hinweise[0],
+            var zahl => $"{zahl} Auffälligkeiten",
+        };
+        yield return Kachel("Zustand", new Systemzeile("", zustand, "", hinweise.Count > 0 ? Systemstand.Warnung : liest ? Systemstand.Leise : Systemstand.Normal, null, hinweise.Count > 0 ? string.Join(", ", hinweise) : zustand),
+            hinweise.Count > 0 ? IconKind.Warning : liest ? IconKind.Info : IconKind.CheckCircle);
+    }
+
+    // Nur was in den Zustand eingeht. Eine fehlende Seriennummer ist kein Mangel.
+    private static bool Ungeprueft(IReadOnlyList<DiagnoseGruppe> gruppen) => gruppen.Any(g => g.Schluessel is DiagnoseSchluessel.Windows or DiagnoseSchluessel.Leistung
+        && g.Werte.Any(w => w.Wert == Systemzeile.NichtErmittelt && (w.Name == "Status" || w.Name.StartsWith("Laufwerk", StringComparison.Ordinal))));
 
     public string AlsText() => Zusammen(_gruppen);
 
@@ -109,12 +140,24 @@ internal sealed class Computerblatt : ScrollHostPanel {
         })];
         var oben = _marken is [.., var letzte] ? letzte.Bottom + Luecke : 0;
 
+        _flaechen = new Rectangle[_karten.Length];
+        var plaetze = new List<Platz>();
+        var kacheln = _karten.Count(k => k.Kachel);
+        if (kacheln > 0) {
+            var nebeneinander = Math.Clamp(breite / Dpi.S(200), 1, kacheln);
+            var je = (breite - (nebeneinander - 1) * Luecke) / nebeneinander;
+            for (var i = 0; i < kacheln; i++) {
+                var platz = new Rectangle(i % nebeneinander * (je + Luecke), oben + i / nebeneinander * (Kachelhoehe + Luecke), je, Kachelhoehe);
+                _flaechen[i] = platz;
+                plaetze.Add(new Platz(i, _karten[i].Zeilen[0], Rectangle.Inflate(platz, -Dpi.S(8), -Dpi.S(8)), $"{_karten[i].Zeilen[0].Wert} {_karten[i].Zeilen[0].Zusatz}".Trim()));
+            }
+            oben = _flaechen[kacheln - 1].Bottom + Luecke;
+        }
+
         var spalten = Math.Clamp(breite / Dpi.S(280), 1, 3);
         var spalte = (breite - (spalten - 1) * Luecke) / spalten;
         var (unten, gewicht) = (Enumerable.Repeat(oben, spalten).ToArray(), new int[spalten]);
-        _flaechen = new Rectangle[_karten.Length];
-        var plaetze = new List<Platz>();
-        foreach (var i in Enumerable.Range(0, _karten.Length).OrderBy(i => Rang(_karten[i]))) {
+        foreach (var i in Enumerable.Range(kacheln, _karten.Length - kacheln).OrderBy(i => Rang(_karten[i]))) {
             var s = Array.IndexOf(gewicht, gewicht.Min());
             gewicht[s] += Gewicht(_karten[i]);
             var flaeche = new Rectangle(s * (spalte + Luecke), unten[s], spalte, 0);
@@ -133,7 +176,7 @@ internal sealed class Computerblatt : ScrollHostPanel {
         var kurz = karte.Zeilen.Count > Zuerst + 1 && (karte.Schluessel is DiagnoseSchluessel.Drucker or DiagnoseSchluessel.Fehler or DiagnoseSchluessel.Netzwerk);
         foreach (var z in kurz && !_offen.Contains(karte.Schluessel) ? karte.Zeilen.Take(Zuerst) : karte.Zeilen) {
             var h = z.Gross ? Dpi.S(48) + (z.Zusatz.Length > 0 ? Zeile : 0)
-                : z.Belegt is not null ? Zeile + Dpi.S(6) + Balken + (z.Zusatz.Length > 0 ? Zeile + Dpi.S(2) : 0)
+                : z.Belegt is not null ? Zeile + Dpi.S(6) + Balken + (z.Zusatz.Length > 0 && !Daneben(z, breite) ? Zeile + Dpi.S(2) : 0)
                 : Math.Max(Zeile, Hoch(z.Wert, z.Stand == Systemstand.Warnung ? Fett : Schrift, breite - Namensspalte(z, breite))) + (z.Zusatz.Length > 0 ? Hoch(z.Zusatz, Ui.BaseFont, breite - Namensspalte(z, breite)) : 0);
             h += Dpi.S(z.Belegt is null ? 8 : 12);
             plaetze.Add(new Platz(nr, z, new Rectangle(flaeche.X + Dpi.S(8), y, flaeche.Width - Dpi.S(16), h), $"{z.Name}: {z.Wert} {z.Zusatz}".Trim(' ', ':')));
@@ -147,9 +190,17 @@ internal sealed class Computerblatt : ScrollHostPanel {
         return y + Dpi.S(8);
     }
 
+    /// <summary>Passt die Menge noch zwischen Namen und Anteil, spart das je Laufwerk eine Zeile.</summary>
+    private static bool Daneben(Systemzeile z, int breite) => Breit(z.Name, Schrift) + Breit(z.Zusatz, Ui.BaseFont) + Breit(z.Wert, Fett) + 2 * Luecke <= breite;
+
+    private static int Breit(string text, Font schrift) => TextRenderer.MeasureText(text, schrift, Size.Empty, Einzeilig & ~TextFormatFlags.EndEllipsis).Width;
+
     private static int Hoch(string text, Font schrift, int breite) => TextRenderer.MeasureText(text, schrift, new Size(Math.Max(1, breite), int.MaxValue), Mehrzeilig).Height;
 
     private static int Namensspalte(Systemzeile z, int breite) => z.Name.Length == 0 ? 0 : Math.Min(Dpi.S(128), breite * 2 / 5);
+
+    // Ein langer Computername soll in der Kachel ganz lesbar bleiben.
+    private static Font Passend(string text, int breite) => Breit(text, Nummernschrift) <= breite ? Nummernschrift : Fett;
 
     private static Color Farbe(Systemstand stand) => stand switch {
         Systemstand.Warnung => AppTheme.Warning,
@@ -176,6 +227,9 @@ internal sealed class Computerblatt : ScrollHostPanel {
                 continue;
             }
             Flaeche(g, lage, Dpi.S(8), AppTheme.SurfaceAlt, AppTheme.CardBorder);
+            if (_karten[i].Kachel) {
+                continue;
+            }
             Icons.Draw(g, _karten[i].Symbol, new RectangleF(lage.X + Rand, lage.Y + Dpi.S(12), Dpi.S(18), Dpi.S(18)), AppTheme.SubtleText);
             TextRenderer.DrawText(g, _karten[i].Titel, Ui.HeaderFont, new Rectangle(lage.X + Rand + Dpi.S(27), lage.Y, lage.Width - 2 * Rand - Dpi.S(27), Kopfhoehe), AppTheme.Text, Einzeilig | TextFormatFlags.VerticalCenter);
         }
@@ -200,8 +254,9 @@ internal sealed class Computerblatt : ScrollHostPanel {
         var y = innen.Y + Dpi.S(4);
         if (z.Gross) {
             TextRenderer.DrawText(g, z.Name, Ui.BaseFont, new Rectangle(innen.X, y, innen.Width, Zeile), AppTheme.SubtleText, Einzeilig);
-            TextRenderer.DrawText(g, z.Wert, Nummernschrift, new Rectangle(innen.X, y + Zeile - Dpi.S(2), innen.Width - Dpi.S(28), Dpi.S(32)), AppTheme.Text, Einzeilig);
-            if (z.Zusatz.Length > 0) {
+            TextRenderer.DrawText(g, z.Wert, Passend(z.Wert, innen.Width - Dpi.S(28)), new Rectangle(innen.X, y + Zeile - Dpi.S(2), innen.Width - Dpi.S(28), Dpi.S(32)),
+                _karten[_plaetze[nr].Karte].Kachel ? Farbe(z.Stand) : AppTheme.Text, Einzeilig | TextFormatFlags.VerticalCenter);
+            if (z.Zusatz.Length > 0 && !_karten[_plaetze[nr].Karte].Kachel) {
                 TextRenderer.DrawText(g, z.Zusatz, Fett, new Rectangle(innen.X, y + Dpi.S(48), innen.Width, Zeile), Farbe(z.Stand), Einzeilig);
             }
         } else if (z.Belegt is { } belegt) {
@@ -213,7 +268,9 @@ internal sealed class Computerblatt : ScrollHostPanel {
             if (belegt > 0) {
                 Flaeche(g, spur with { Width = Math.Max(Balken, spur.Width * belegt / 100) }, Balken / 2, farbe, farbe);
             }
-            TextRenderer.DrawText(g, z.Zusatz, Ui.BaseFont, new Rectangle(innen.X, spur.Bottom + Dpi.S(3), innen.Width, Zeile), AppTheme.SubtleText, Einzeilig);
+            TextRenderer.DrawText(g, z.Zusatz, Ui.BaseFont, Daneben(z, innen.Width)
+                ? new Rectangle(innen.X + Breit(z.Name, Schrift) + Luecke, y + Dpi.S(1), innen.Width, Zeile)
+                : new Rectangle(innen.X, spur.Bottom + Dpi.S(3), innen.Width, Zeile), AppTheme.SubtleText, Einzeilig);
         } else {
             var links = Namensspalte(z, innen.Width);
             var schrift = z.Stand == Systemstand.Warnung ? Fett : Schrift;
@@ -232,7 +289,9 @@ internal sealed class Computerblatt : ScrollHostPanel {
             Flaeche(g, schild, Dpi.S(5), AppTheme.Success, AppTheme.Success);
             TextRenderer.DrawText(g, "Kopiert", Fett, schild, AppTheme.SurfaceAlt, Einzeilig | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         } else if (z.Gross) {
-            Icons.Draw(g, IconKind.Copy, new RectangleF(innen.Right - Dpi.S(20), y + Dpi.S(20), Dpi.S(18), Dpi.S(18)), nr == _unter ? AppTheme.Text : AppTheme.SubtleText);
+            var symbol = _karten[_plaetze[nr].Karte] is { Kachel: true } k ? k.Symbol : IconKind.Copy;
+            Icons.Draw(g, symbol, new RectangleF(innen.Right - Dpi.S(20), y + Dpi.S(20), Dpi.S(18), Dpi.S(18)),
+                symbol == IconKind.CheckCircle ? AppTheme.Success : symbol == IconKind.Warning ? AppTheme.Warning : nr == _unter ? AppTheme.Text : AppTheme.SubtleText);
         }
     }
 
