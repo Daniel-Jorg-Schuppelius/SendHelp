@@ -40,7 +40,7 @@ public static class Endpunkte {
         client.MapGet("/meldungen/{id:guid}", (Guid id, int? bekannt, HttpContext http, Meldungen meldungen) =>
             meldungen.Auskunft(Platz(http), id, bekannt ?? 0));
         client.MapPost("/meldungen/{id:guid}/nachrichten", (Guid id, NeueNachricht n, HttpContext http, Meldungen meldungen) =>
-            meldungen.Antworten(Platz(http), id, n.Id == Guid.Empty ? throw ApiFehler.Ungueltig("id fehlt.") : n.Id, Pflicht(n.Text, "text", Grenzen.Nachricht)));
+            meldungen.Antworten(Platz(http), id, Kennung(n), Pflicht(n.Text, "text", Grenzen.Nachricht)));
         client.MapPost("/meldungen/{id:guid}/wieder-oeffnen", (Guid id, HttpContext http, Meldungen meldungen) =>
             meldungen.WiederOeffnen(Platz(http), id));
         client.MapPut("/meldungen/{id:guid}/screenshot", async (Guid id, HttpContext http, Meldungen meldungen) => {
@@ -66,7 +66,14 @@ public static class Endpunkte {
             }
             return geaendert;
         });
+        betreuer.MapGet("/meldungen/{id:guid}/computer", (Guid id, Meldungen meldungen) => meldungen.Computer(id));
+        betreuer.MapGet("/meldungen/{id:guid}/bild", (Guid id, Meldungen meldungen) =>
+            meldungen.Bild(id) is { } bild ? Results.Bytes(bild.Daten, bild.Typ) : throw ApiFehler.Unbekannt());
+        betreuer.MapPost("/meldungen/{id:guid}/nachrichten", (Guid id, NeueNachricht n, Meldungen meldungen) =>
+            meldungen.Nachfragen(id, Kennung(n), Pflicht(n.Text, "text", Grenzen.Nachricht)));
     }
+
+    private static Guid Kennung(NeueNachricht n) => n.Id == Guid.Empty ? throw ApiFehler.Ungueltig("id fehlt.") : n.Id;
 
     /// <summary>Macht aus jedem Fehler eine Antwort {"fehler": "..."}, ohne Einzelheiten nach außen zu geben. Nur für /api.</summary>
     public static async Task FehlerBeantworten(HttpContext http, RequestDelegate weiter) {

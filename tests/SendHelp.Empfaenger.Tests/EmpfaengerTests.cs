@@ -112,6 +112,62 @@ public sealed class EmpfaengerTests {
         Assert.Equal(HttpStatusCode.Unauthorized, (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(() => dienst.SeitAsync(0))).Status);
     }
 
+    [Fact]
+    public async Task ChattetUndLiestComputerGegenDenEchtenDienst() {
+        using var server = new Testdienst();
+        using var platz = await server.Arbeitsplatz(server.Zugaenge.KundeAnlegen("Muster GmbH"));
+        var m = server.Meldung();
+        await platz.Melden(m);
+        using var dienst = new Betreuerdienst(server.CreateClient(), server.Zugaenge.EmpfaengerAnlegen("Büro"));
+        var danach = await dienst.SchreibenAsync(m.Id, new NeueNachricht(Guid.NewGuid(), "Welcher Drucker?"));
+        Assert.Equal([false, true], Gespraechsverlauf.Zeilen(danach).Select(z => z.Selbst));
+        Assert.EndsWith(", noch nicht beim Kunden", Gespraechsverlauf.Zeilen(danach)[1].Kopf, StringComparison.Ordinal);
+        Assert.Equal("PC-07", (await dienst.ComputerAsync(m.Id)).Rechner);
+        Assert.Equal(HttpStatusCode.NotFound, (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(() => dienst.BildAsync(m.Id))).Status);
+        await dienst.SetzenAsync(m.Id, new StatusAenderung(MeldungsStatus.Erledigt, null, null));
+        Assert.Equal("Die Meldung ist schon erledigt.",
+            (await Assert.ThrowsAsync<Empfaenger.DienstFehler>(() => dienst.SchreibenAsync(m.Id, new NeueNachricht(Guid.NewGuid(), "Noch da?")))).Message);
+    }
+
+    [Fact]
+    public void ChatBehaeltEntwuerfeJeMeldungUndEndetMitIhr() => Oberflaeche(() => {
+        var (a, b) = (Neu(Dringlichkeit.Frage) with { Gespraech = [] }, Neu(Dringlichkeit.Stoert) with { Gespraech = [] });
+        using var chat = new ChatSeite((_, _) => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null));
+        var eingabe = chat.Controls.OfType<ThemedTextBox>().Single();
+        chat.Oeffnen(a);
+        eingabe.Text = "Für a";
+        chat.Oeffnen(b);
+        Assert.Equal("", eingabe.Text);
+        eingabe.Text = "Für b";
+        chat.Oeffnen(a);
+        Assert.Equal("Für a", eingabe.Text);
+        chat.Aktualisieren([a with { AntwortUm = Jetzt }, b]);
+        Assert.Equal("Für a", eingabe.Text);
+        chat.Aktualisieren([a]); // b ist erledigt, sein Entwurf auch.
+        chat.Oeffnen(b);
+        Assert.Equal("", eingabe.Text);
+        chat.Aktualisieren([a]);
+        Assert.NotSame(eingabe, chat.Eingabe); // Niemand kann mehr schreiben.
+        Assert.False(ChatSeite.Moeglich(Neu(Dringlichkeit.Frage)));
+    });
+
+    private static void Oberflaeche(Action test) {
+        Exception? fehler = null;
+        var faden = new Thread(() => {
+            try {
+                test();
+            } catch (Exception e) {
+                fehler = e;
+            }
+        });
+        faden.SetApartmentState(ApartmentState.STA);
+        faden.Start();
+        faden.Join();
+        if (fehler is not null) {
+            throw new InvalidOperationException(fehler.Message, fehler);
+        }
+    }
+
     [Theory]
     [InlineData("1234567890", true)]
     [InlineData("123 456 789", false)]

@@ -6,12 +6,15 @@
     Sonst gilt die Version aus dem Projekt des Empfängers. Der Dienst bekommt dieselbe.
 .PARAMETER Zertifikat
     Fingerabdruck des Signaturzertifikats im Speicher des Benutzers. Voreingestellt ist dasselbe wie bei GetHelp.
+.PARAMETER Ausgabe
+    Zielordner, etwa wenn SendHelp gerade aus dem üblichen läuft. Dann ist die Datei dort gesperrt.
 .PARAMETER OhneSignatur
     Für einen Rechner ohne den Signaturschlüssel.
 #>
 param(
     [string]$Version,
     [string]$Zertifikat = '4E7966E84B52B39CEE5F07A9E4AF5DC159CD6A1B',
+    [string]$Ausgabe = (Join-Path $PSScriptRoot 'ausgabe'),
     [switch]$OhneSignatur
 )
 
@@ -27,7 +30,7 @@ if (-not $OhneSignatur) {
     if (-not $signtool) { throw 'signtool.exe aus dem Windows SDK fehlt.' }
 }
 
-$ausgabe = (New-Item (Join-Path $PSScriptRoot 'ausgabe') -ItemType Directory -Force).FullName
+$ausgabe = (New-Item $Ausgabe -ItemType Directory -Force).FullName
 $bau = Join-Path ([IO.Path]::GetTempPath()) "sendhelp-bau-$([guid]::NewGuid().ToString('n'))"
 try {
     dotnet publish $projekt -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `

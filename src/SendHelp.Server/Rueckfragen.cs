@@ -3,9 +3,6 @@ using Microsoft.Data.Sqlite;
 
 namespace SendHelp.Server;
 
-/// <param name="AngekommenUm">Bei einer Frage, wann der Client sie gespeichert hatte. Bei einer Antwort, wann der Betreuer sie gelesen hat.</param>
-public sealed record Gespraechszeile(Nachricht Nachricht, DateTime? AngekommenUm);
-
 // Rückfragen zu einer Meldung. Den Anfang macht immer der Betreuer, vorher kann der Kunde nichts schreiben.
 public sealed partial class Meldungen {
     /// <summary>Mehr wird es bei keiner Meldung. Danach hilft nur noch ein Anruf.</summary>
@@ -13,12 +10,12 @@ public sealed partial class Meldungen {
 
     /// <summary>Wer nachfragt, hat die Meldung gelesen. Ein zugesagter Rückruf bleibt zugesagt.</summary>
     /// <param name="kennung">Dieselbe noch einmal zu senden, legt nichts Neues an.</param>
-    public void Nachfragen(Guid id, Guid kennung, string text) {
+    public BetreuerMeldung Nachfragen(Guid id, Guid kennung, string text) {
         using var db = datenbank.Oeffnen();
         using var tx = db.BeginTransaction();
         var m = BetreuerMeldungZu(db, id);
         if (NachrichtBekannt(db, id, kennung)) {
-            return;
+            return MitGespraech(db, m);
         }
         if (m.Status == MeldungsStatus.Erledigt) {
             throw ApiFehler.Konflikt("Die Meldung ist schon erledigt.");
@@ -33,7 +30,9 @@ public sealed partial class Meldungen {
             AntwortenGelesen(db, id.ToString());
             NeuerStand(db, id);
         }
+        var ergebnis = MitGespraech(db, BetreuerMeldungZu(db, id));
         tx.Commit();
+        return ergebnis;
     }
 
     public MeldungAuskunft Antworten(Arbeitsplatz platz, Guid id, Guid kennung, string text) {
@@ -52,7 +51,7 @@ public sealed partial class Meldungen {
         if (db.Wert<long>("""
             SELECT COUNT(*) FROM nachrichten n JOIN meldungen m ON m.id = n.meldung_id
             WHERE m.arbeitsplatz_id = $platz AND n.vom_kunden = 1 AND n.um > $ab
-            """, ("$platz", platz.Id), ("$ab", (Jetzt - AlarmFenster).Millisekunden())) >= grenzen.AlarmeJeArbeitsplatz) {
+            """, ("$platz", platz.Id), ("$ab", (Jetzt - AlarmFenster).Millisekunden())) >= grenzen.AntwortenJeArbeitsplatz) {
             throw ApiFehler.ZuViele("Zu viele Antworten in kurzer Zeit. Bitte anrufen.", (int)AlarmFenster.TotalSeconds);
         }
         NachrichtSchreiben(db, id, kennung, vomKunden: true, text);
@@ -66,9 +65,16 @@ public sealed partial class Meldungen {
 
     public List<Gespraechszeile> Gespraech(Guid id) {
         using var db = datenbank.Oeffnen();
-        return db.Zeilen("SELECT * FROM nachrichten WHERE meldung_id = $id ORDER BY nr",
-            z => new Gespraechszeile(NachrichtLesen(z), z.ZeitOderNull("angekommen_um")), ("$id", id.ToString()));
+        return Gespraech(db, id);
     }
+
+    private static List<Gespraechszeile> Gespraech(SqliteConnection db, Guid id) =>
+        db.Zeilen("SELECT * FROM nachrichten WHERE meldung_id = $id ORDER BY nr",
+            z => new Gespraechszeile(NachrichtLesen(z), z.ZeitOderNull("angekommen_um")), ("$id", id.ToString()));
+
+    private static BetreuerMeldung MitGespraech(SqliteConnection db, BetreuerMeldung m) =>
+        m.Status == MeldungsStatus.Erledigt || db.Wert<string>("SELECT herkunft FROM meldungen WHERE id = $id", ("$id", m.Id.ToString())) is not null
+            ? m : m with { Gespraech = Gespraech(db, m.Id) };
 
     private void NachrichtSchreiben(SqliteConnection db, Guid id, Guid kennung, bool vomKunden, string text) {
         var bisher = db.Wert<long>("SELECT COALESCE(MAX(nr), 0) FROM nachrichten WHERE meldung_id = $id", ("$id", id.ToString()));

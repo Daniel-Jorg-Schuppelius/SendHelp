@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SendHelp.Vertrag\SendHelp.Vertrag.csproj" />
     <EmbeddedResource Include="sendhelp.ico" LogicalName="SendHelp.ico" />
     <InternalsVisibleTo Include="GetHelp" />
     <InternalsVisibleTo Include="SendHelp" />

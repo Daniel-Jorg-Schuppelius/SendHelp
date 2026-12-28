@@ -92,7 +92,11 @@ public sealed record MeldungAuskunft(
 /// <param name="Nr">Zählt je Meldung ab 1.</param>
 public sealed record Nachricht(int Nr, DateTime Um, bool VomKunden, string Text);
 
-/// <param name="Id">Vom Client erzeugt. Dieselbe Id noch einmal zu senden, legt nichts Neues an.</param>
+/// <summary>Eine Nachricht, wie der Betreuer sie sieht.</summary>
+/// <param name="AngekommenUm">Bei einer Frage, wann der Client sie gespeichert hatte. Bei einer Antwort, wann der Betreuer sie gelesen hat.</param>
+public sealed record Gespraechszeile(Nachricht Nachricht, DateTime? AngekommenUm);
+
+/// <param name="Id">Vom Absender erzeugt. Dieselbe Id noch einmal zu senden, legt nichts Neues an.</param>
 public sealed record NeueNachricht(Guid Id, string? Text);
 
 /// <param name="Id">Nur Ziffern.</param>
@@ -142,7 +146,17 @@ public sealed record BetreuerMeldung(
     /// <summary>Der Kunde möchte eine Antwort an diese Adresse.</summary>
     public string? Mail { get; init; }
     public DateTime? AntwortUm { get; init; }
+    /// <summary>Name des Computers. Null bei selbst notierten Meldungen ohne Computer.</summary>
+    public string? Rechner { get; init; }
+    /// <summary>Alle Nachrichten in ihrer Reihenfolge. Null, wenn der Kunde nichts davon sähe: Die Meldung ist erledigt oder selbst notiert.</summary>
+    public IReadOnlyList<Gespraechszeile>? Gespraech { get; init; }
 }
+
+/// <summary>Was der Betreuer über den Computer zu einer Meldung weiß. Kommt erst auf Nachfrage, die Liste bleibt klein.</summary>
+/// <param name="Stand">Von wann die Angaben sind. Fehlen sie in dieser Meldung, stammen sie aus der letzten früheren. Null, wenn es keine gibt.</param>
+/// <param name="Auffaellig">Etwa "Neustart steht aus".</param>
+public sealed record Computerangaben(
+    string Rechner, string Benutzer, DateTime? Stand, IReadOnlyList<string> Auffaellig, IReadOnlyList<DiagnoseGruppe> Gruppen);
 
 /// <param name="Stand">Beim nächsten Aufruf als "seit" mitgeben.</param>
 /// <param name="Weitere">Es gibt mehr Änderungen, als in eine Antwort passen: gleich noch einmal fragen.</param>

@@ -109,13 +109,13 @@ public sealed class RueckfragenTests : Webtest {
     public async Task ZuVieleAntwortenWerdenGebremst() {
         var (platz, id) = await Meldung();
         Meldungen.Nachfragen(id, Guid.NewGuid(), "Welcher?");
-        for (var i = 0; i < 10; i++) {
+        for (var i = 0; i < 40; i++) {
             Assert.Equal(HttpStatusCode.OK, (await Antworten(platz, id, $"Antwort {i}")).StatusCode);
         }
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Antworten(platz, id, "Noch eine")).StatusCode);
         _dienst.Uhr.Jetzt += TimeSpan.FromMinutes(11);
         Assert.Equal(HttpStatusCode.OK, (await Antworten(platz, id, "Noch eine")).StatusCode);
-        for (var i = 12; i < Meldungen.NachrichtenHoechstens; i++) {
+        for (var i = 42; i < Meldungen.NachrichtenHoechstens; i++) {
             Meldungen.Nachfragen(id, Guid.NewGuid(), "Und?");
         }
         Assert.Throws<ApiFehler>(() => Meldungen.Nachfragen(id, Guid.NewGuid(), "Eine zu viel"));
@@ -165,6 +165,85 @@ public sealed class RueckfragenTests : Webtest {
         await Fragen(eigene, "Hallo");
         Assert.Empty(Meldungen.Gespraech(eigene));
         Assert.Equal(HttpStatusCode.NotFound, (await Absenden(_browser, "/neu", $"/meldung/{Guid.NewGuid()}?handler=Rueckfrage", ("text", "Hallo"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task ChatVomEmpfaengerAusMitZustellungUndGelesen() {
+        var (platz, id) = await Meldung();
+        var empfaenger = _dienst.Empfaenger();
+        Task<HttpResponseMessage> Schreiben(string? text, Guid? kennung = null, Guid? an = null) =>
+            empfaenger.PostAsJsonAsync($"/api/v1/betreuer/meldungen/{an ?? id}/nachrichten", new NeueNachricht(kennung ?? Guid.NewGuid(), text));
+        Assert.Empty(Assert.Single((await empfaenger.Liste()).Meldungen).Gespraech!);
+
+        var kennung = Guid.NewGuid();
+        var danach = await Schreiben(" Welcher Drucker? ", kennung).Lesen<BetreuerMeldung>();
+        Assert.Equal((MeldungsStatus.Gesehen, Weg.Pc), (danach.Status, danach.BestaetigtPer));
+        Assert.Equal(("Welcher Drucker?", false, null), Zeile(Assert.Single(danach.Gespraech!)));
+        Assert.Single((await Schreiben("Welcher Drucker?", kennung).Lesen<BetreuerMeldung>()).Gespraech!);
+
+        // Zustellung und Antwort kommen über die normale Abfrage.
+        var stand = (await empfaenger.Liste()).Stand;
+        await platz.GetAsync($"/api/v1/meldungen/{id}?bekannt=1").Lesen<MeldungAuskunft>();
+        await Antworten(platz, id, "Der im Flur").Lesen<MeldungAuskunft>();
+        var neu = Assert.Single((await empfaenger.Liste(stand)).Meldungen);
+        Assert.NotNull(neu.Gespraech![0].AngekommenUm);
+        Assert.Equal(("Der im Flur", true, null), Zeile(neu.Gespraech[1]));
+        // Wer weiterschreibt, hat die Antwort gelesen.
+        danach = await Schreiben("Ist er an?").Lesen<BetreuerMeldung>();
+        Assert.Equal((3, null), (danach.Gespraech!.Count, danach.AntwortUm));
+
+        foreach (var falsch in new[] { null, " ", new string('x', Grenzen.Nachricht + 1) }) {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Schreiben(falsch)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Schreiben("Hallo", Guid.Empty)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Schreiben("Hallo", an: Guid.NewGuid())).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await platz.PostAsJsonAsync($"/api/v1/betreuer/meldungen/{id}/nachrichten", new NeueNachricht(Guid.NewGuid(), "Hallo"))).StatusCode);
+        var eigene = Meldungen.SelbstAnlegen(1, null, Herkunft.Telefon, Dringlichkeit.Frage, "Notiert", null)!.Value;
+        Assert.Null((await empfaenger.Liste()).Meldungen.Single(m => m.Id == eigene).Gespraech);
+        Assert.Equal(HttpStatusCode.Conflict, (await Schreiben("Hallo", an: eigene)).StatusCode);
+        Assert.Null((await empfaenger.Setzen(id, MeldungsStatus.Erledigt).Lesen<BetreuerMeldung>()).Gespraech);
+        Assert.Equal(HttpStatusCode.Conflict, (await Schreiben("Hallo")).StatusCode);
+
+        static (string, bool, DateTime?) Zeile(Gespraechszeile z) => (z.Nachricht.Text, z.Nachricht.VomKunden, z.AngekommenUm);
+    }
+
+    [Fact]
+    public async Task EmpfaengerBekommtComputerUndBild() {
+        var platz = await _dienst.Arbeitsplatz(_dienst.Zugaenge.KundeAnlegen("Praxis"));
+        var empfaenger = _dienst.Empfaenger();
+        var mit = _dienst.Meldung() with {
+            Diagnose = System.Text.Json.JsonSerializer.SerializeToElement(new Diagnose([
+                new(DiagnoseSchluessel.Windows, "Windows", [new("Ausgabe", "Windows 11 Pro"), new("Neustart ausstehend", "ja")])]), System.Text.Json.JsonSerializerOptions.Web),
+        };
+        Task<Computerangaben> Computer(Guid id) => empfaenger.GetAsync($"/api/v1/betreuer/meldungen/{id}/computer").Lesen<Computerangaben>();
+        var davor = _dienst.Meldung();
+        await platz.Melden(davor);
+        _dienst.Uhr.Jetzt += TimeSpan.FromMinutes(1);
+        await platz.Melden(mit);
+        var zeit = _dienst.Uhr.Jetzt.UtcDateTime;
+        _dienst.Uhr.Jetzt += TimeSpan.FromMinutes(1);
+        var ohne = _dienst.Meldung();
+        await platz.Melden(ohne);
+
+        var c = await Computer(mit.Id);
+        Assert.Equal(("PC-07", "anna", zeit), (c.Rechner, c.Benutzer, c.Stand));
+        Assert.Equal("Neustart steht aus", Assert.Single(c.Auffaellig));
+        Assert.Equal("Windows 11 Pro", Assert.Single(c.Gruppen).Werte[0].Wert);
+        Assert.Equal((zeit, 1), ((await Computer(ohne.Id)).Stand, (await Computer(ohne.Id)).Gruppen.Count)); // Aus der Meldung davor.
+        Assert.Equal((null, 0), ((await Computer(davor.Id)).Stand, (await Computer(davor.Id)).Gruppen.Count)); // Spätere gelten nicht rückwirkend.
+        Assert.All((await empfaenger.Liste()).Meldungen, m => Assert.Equal("PC-07", m.Rechner));
+
+        var bild = $"/api/v1/betreuer/meldungen/{mit.Id}/bild";
+        Assert.Equal(HttpStatusCode.NotFound, (await empfaenger.GetAsync(bild)).StatusCode);
+        Meldungen.ScreenshotSpeichern(_dienst.Zugaenge.ArbeitsplatzZu(platz.DefaultRequestHeaders.Authorization!.Parameter!)!, mit.Id, "image/png", [1, 2, 3]);
+        Assert.Equal([1, 2, 3], await empfaenger.GetByteArrayAsync(bild));
+        foreach (var pfad in new[] { bild, $"/api/v1/betreuer/meldungen/{mit.Id}/computer" }) {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await platz.GetAsync(pfad)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await _dienst.CreateClient().GetAsync(pfad)).StatusCode);
+        }
+        var eigene = Meldungen.SelbstAnlegen(1, null, Herkunft.Telefon, Dringlichkeit.Frage, "Notiert", null)!.Value;
+        Assert.Null((await empfaenger.Liste()).Meldungen.Single(m => m.Id == eigene).Rechner);
+        Assert.Equal(HttpStatusCode.NotFound, (await empfaenger.GetAsync($"/api/v1/betreuer/meldungen/{eigene}/computer")).StatusCode);
     }
 
     [Fact]

@@ -132,7 +132,11 @@ eintragen. Beides liegt danach über DPAPI verschlüsselt im Benutzerprofil.
 - „Kann nicht arbeiten“ holt das Fenster nach vorn und klingelt, bis jemand antwortet.
 - „Stört“ zeigt einen Hinweis mit kurzem Ton und erinnert einmal nach einer Stunde.
 - „Frage“ erhöht nur die Zahl am Symbol.
-- Die Antwort auf eine Rückfrage zeigt einen Hinweis mit kurzem Ton. „Gesehen“ hakt sie ab, weitergefragt wird im Browser.
+- „Chat“ zeigt das Gespräch zur Meldung mit Zustellstand, Enter sendet. Die Antwort des Kunden zeigt einen Hinweis mit kurzem Ton, ein Klick
+  darauf öffnet den Chat. Weiterschreiben oder „Antwort gelesen“ hakt sie ab. Angefangenes bleibt je Meldung stehen, bis das Programm endet.
+- „Computer“ zeigt alle technischen Angaben und das Bildschirmfoto. Hat der Kunde keine mitgeschickt, stammen sie aus seiner letzten
+  früheren Meldung, erkennbar am Stand.
+- Chat und Computer brauchen auf dem Server mindestens Version 0.9.0. Bei älteren bleiben beide Knöpfe grau.
 
 Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.
 

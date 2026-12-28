@@ -51,13 +51,13 @@ reagiert. Der Kunde sieht, wann die Meldung gelesen wurde und wann der Rückruf 
 
 ### Rückfragen
 
-1. Der Betreuer fragt in der Webübersicht nach. Eine neue Meldung gilt damit als gesehen, ein zugesagter Rückruf bleibt.
+1. Der Betreuer fragt in der Webübersicht oder im Chat von SendHelp nach. Eine neue Meldung gilt damit als gesehen, ein zugesagter Rückruf bleibt.
 2. Der Client holt die Frage beim nächsten Abruf (alle zehn Sekunden), öffnet ein kleines Fenster mit der Frage und meldet, dass er
    sie gespeichert hat. Das Fenster übernimmt die Tastatur nicht und erscheint nach einem Neustart erneut, solange die Antwort fehlt.
 3. Der Kunde antwortet dort oder auf der Seite „Meine Meldung“. Von sich aus schreiben kann er dort nicht, dafür gibt es neue Meldungen.
 4. Die Antwort steht im Leitstand oben und löst dort und beim Empfänger einen kurzen Ton aus, aber keinen Anruf und keine E-Mail.
 
-Nachrichten sind reiner Text mit höchstens 1000 Zeichen, höchstens 100 je Meldung. Nach „Erledigt“ geht es nur mit
+Nachrichten sind reiner Text mit höchstens 1000 Zeichen, höchstens 100 je Meldung und 40 Antworten je Arbeitsplatz in zehn Minuten. Nach „Erledigt“ geht es nur mit
 „Problem besteht noch“ weiter.
 
 ### Beim Betreuer
@@ -222,6 +222,9 @@ Antwort auf Meldung und Statusabfrage:
 |---|---|
 | `GET /betreuer/meldungen?seit=…` | Neue und geänderte Meldungen, zugleich Lebenszeichen des Empfängers |
 | `POST /betreuer/meldungen/{id}/status` | Gesehen, Rückruf mit Uhrzeit oder erledigt setzen |
+| `POST /betreuer/meldungen/{id}/nachrichten` | Dem Kunden schreiben: `id` und `text` |
+| `GET /betreuer/meldungen/{id}/computer` | Computer, Benutzer und technische Angaben, notfalls aus der letzten früheren Meldung |
+| `GET /betreuer/meldungen/{id}/bild` | Bildschirmfoto |
 
 Der Empfänger hat einen eigenen, sperrbaren Schlüssel. Er erhält nur, was für den
 Rückruf nötig ist: Kunde, Dringlichkeit, Zeiten, Meldungstext, Telefonnummer, E-Mail-Adresse, Abgleichnummer, Status und die AnyDesk-IDs. Die übrige Diagnose und der Screenshot öffnen sich in der Webübersicht nach Anmeldung. Dort stehen

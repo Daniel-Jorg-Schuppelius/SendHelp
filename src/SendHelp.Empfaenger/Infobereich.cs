@@ -24,7 +24,7 @@ internal sealed partial class Infobereich : ApplicationContext {
     /// <param name="neuEinrichten">Beendet diese Verbindung und fragt nach neuen Zugangsdaten.</param>
     public Infobereich(Einstellungen einstellungen, Action neuEinrichten) {
         _dienst = Betreuerdienst.Zu(einstellungen);
-        _fenster = new ListenFenster(einstellungen.Server, AntwortenAsync);
+        _fenster = new ListenFenster(einstellungen.Server, _dienst, AntwortenAsync, SchreibenAsync);
         _ = _fenster.Handle; // Richtet den Kontext der Oberfläche ein, ohne das Fenster zu zeigen.
         _menue.Items.Add("Meldungen", null, (_, _) => Oeffnen());
         _menue.Items.Add("Neu einrichten …", null, (_, _) => neuEinrichten());
@@ -39,7 +39,11 @@ internal sealed partial class Infobereich : ApplicationContext {
         _symbol.BalloonTipClicked += (_, _) => {
             // Sonst wäre noch die alte Auswahl aktiv, und "Erledigt" träfe die falsche Meldung.
             if (_meldungen.Offene.FirstOrDefault(m => m.Id == _hinweisZu) is { } gemeint) {
-                _fenster.Zeigen(_meldungen.Offene, gemeint);
+                if (gemeint.AntwortUm is not null && ChatSeite.Moeglich(gemeint)) {
+                    _fenster.ChatOeffnen(gemeint);
+                } else {
+                    _fenster.Zeigen(_meldungen.Offene, gemeint);
+                }
             }
             Oeffnen();
         };
@@ -79,6 +83,9 @@ internal sealed partial class Infobereich : ApplicationContext {
             // Das Programm wird gerade beendet.
         } finally {
             _fragtGerade = false;
+            if (!_fenster.IsDisposed) {
+                _takt.Interval = _fenster.ChatSichtbar ? 3_000 : 5_000;
+            }
         }
     }
 
@@ -120,11 +127,17 @@ internal sealed partial class Infobereich : ApplicationContext {
 
     private static string Kurz(string text) => text.Length > 200 ? text[..200] + " …" : text;
 
-    private async Task<string?> AntwortenAsync(BetreuerMeldung meldung, StatusAenderung aenderung) {
+    private Task<string?> AntwortenAsync(BetreuerMeldung meldung, StatusAenderung aenderung) =>
+        SendenAsync(meldung, () => _dienst.SetzenAsync(meldung.Id, aenderung));
+
+    private Task<string?> SchreibenAsync(BetreuerMeldung meldung, NeueNachricht nachricht) =>
+        SendenAsync(meldung, () => _dienst.SchreibenAsync(meldung.Id, nachricht));
+
+    private async Task<string?> SendenAsync(BetreuerMeldung meldung, Func<Task<BetreuerMeldung>> senden) {
         _meldungen.Quittieren(meldung);
         _ton.Dauerton(_meldungen.Dauerton);
         try {
-            _meldungen.Uebernehmen(await _dienst.SetzenAsync(meldung.Id, aenderung));
+            _meldungen.Uebernehmen(await senden());
             if (!_fenster.IsDisposed) {
                 Anzeigen(neu: true);
             }

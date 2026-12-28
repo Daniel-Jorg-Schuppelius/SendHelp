@@ -172,7 +172,7 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
             zeilen.RemoveAt(JeAntwort);
             stand = zeilen[^1].Stand;
         }
-        return new BetreuerListe(stand, weitere, [.. zeilen.Select(z => z.Meldung)]);
+        return new BetreuerListe(stand, weitere, [.. zeilen.Select(z => MitGespraech(db, z.Meldung))]);
     }
 
     /// <summary>
@@ -248,6 +248,21 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
                 HerkunftLesen(z), z.GetInt64(z.GetOrdinal("arbeitsplatz_id"))), ("$id", id.ToString())).FirstOrDefault();
     }
 
+    public Computerangaben Computer(Guid id) {
+        using var db = datenbank.Oeffnen();
+        return db.Zeilen("""
+            SELECT a.rechner, a.benutzer, d.eingegangen_um AS diagnose_um, d.diagnose FROM meldungen m
+            JOIN arbeitsplaetze a ON a.id = m.arbeitsplatz_id AND a.intern = 0
+            LEFT JOIN meldungen d ON d.id = (SELECT id FROM meldungen x WHERE x.arbeitsplatz_id = m.arbeitsplatz_id AND x.diagnose IS NOT NULL
+                AND x.eingegangen_um <= m.eingegangen_um ORDER BY x.id = m.id DESC, x.eingegangen_um DESC LIMIT 1)
+            WHERE m.id = $id
+            """, z => {
+                var diagnose = Fernwartung.DiagnoseLesen(z.TextOderNull("diagnose"));
+                return new Computerangaben(z.Text("rechner"), z.Text("benutzer"), diagnose is null ? null : z.ZeitOderNull("diagnose_um"),
+                    Kunden.Auffaelliges(diagnose), diagnose?.Gruppen ?? []);
+            }, ("$id", id.ToString())).FirstOrDefault() ?? throw ApiFehler.Unbekannt();
+    }
+
     public (string Typ, byte[] Daten)? Bild(Guid id) {
         using var db = datenbank.Oeffnen();
         var bild = db.Zeilen("SELECT typ, daten FROM screenshots WHERE meldung_id = $id",
@@ -276,7 +291,7 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
         } else if (alt.Status != neu) {
             throw ApiFehler.Konflikt($"Die Meldung steht schon auf \"{alt.Status}\".");
         }
-        var ergebnis = BetreuerMeldungZu(db, id);
+        var ergebnis = MitGespraech(db, BetreuerMeldungZu(db, id));
         tx.Commit();
         if (alt.HatScreenshot && !ergebnis.HatScreenshot) {
             datenbank.WalLeeren(); // Sonst stünde das gelöschte Bild noch bis zu einer Stunde in der Begleitdatei.
@@ -358,7 +373,7 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
             ("$id", id), ("$platz", platz.Id)).FirstOrDefault() ?? throw ApiFehler.Unbekannt();
 
     private const string BetreuerSpalten = """
-        SELECT m.*, k.name AS kunde, k.id AS kunde_id, k.telefon AS kunde_telefon, a.rechner, a.benutzer,
+        SELECT m.*, k.name AS kunde, k.id AS kunde_id, k.telefon AS kunde_telefon, a.rechner, a.benutzer, a.intern,
                EXISTS (SELECT 1 FROM screenshots s WHERE s.meldung_id = m.id) AS hat_screenshot,
                (SELECT COALESCE(SUM(minuten), 0) FROM zeiten z WHERE z.meldung_id = m.id) AS minuten,
                (SELECT group_concat(text, char(10) ORDER BY nr) FROM nachrichten n WHERE n.meldung_id = m.id AND n.vom_kunden = 1 AND n.angekommen_um IS NULL) AS antwort,
@@ -377,7 +392,7 @@ public sealed partial class Meldungen(Datenbank datenbank, TimeProvider uhr, Gre
         z.GetInt64(z.GetOrdinal("hat_screenshot")) != 0, Enum.Parse<MeldungsStatus>(z.Text("status")), z.Zeit("status_um"),
         WegLesen(z), z.ZeitOderNull("rueckruf_um"), z.TextOderNull("hinweis"),
         Fernwartung.Ziele(Fernwartung.DiagnoseLesen(z.TextOderNull("diagnose")))) {
-        Antwort = z.TextOderNull("antwort"), AntwortUm = z.ZeitOderNull("antwort_um"), Mail = z.TextOderNull("mail"),
+        Antwort = z.TextOderNull("antwort"), AntwortUm = z.ZeitOderNull("antwort_um"), Rechner = z.GetInt64(z.GetOrdinal("intern")) != 0 ? null : z.Text("rechner"), Mail = z.TextOderNull("mail"),
     };
 
     private static Listenzeile ListenzeileLesen(SqliteDataReader z) => new(
