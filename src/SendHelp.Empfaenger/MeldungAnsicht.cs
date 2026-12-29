@@ -11,7 +11,7 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
     private readonly string _server;
     private readonly Label _kunde, _angaben, _ergebnis;
     private readonly StatCard _nummer;
-    private readonly ThemedButton _telefon, _mail, _anydesk, _gesehen, _rueckruf, _erledigt;
+    private readonly ThemedButton _telefon, _mail, _fern, _gesehen, _rueckruf, _erledigt;
     private readonly ThemedComboBox _minuten;
     private readonly Reiter _zumChat, _zumComputer;
     private readonly ChatAnsicht _chat;
@@ -43,8 +43,8 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
 
         _telefon = Kontakt(IconKind.Copy, "Kopiert die Rückrufnummer", () => Zwischenablage.Kopieren(_meldung?.Rueckruf ?? ""));
         _mail = Kontakt(IconKind.Mail, "Öffnet eine E-Mail an den Kunden", MailSchreiben);
-        _anydesk = Kontakt(IconKind.Play, "Startet die Fernwartung", FernwartungStarten);
-        Rahmen.Knopfreihe(this, new Rectangle(0, Rahmen.Kopfhoehe, Width, 32), _telefon, _mail, _anydesk);
+        _fern = Kontakt(IconKind.Play, "Startet die Fernwartung", FernwartungStarten);
+        Rahmen.Knopfreihe(this, new Rectangle(0, Rahmen.Kopfhoehe, Width, 32), _telefon, _mail, _fern);
 
         _zumChat = Umschalter("Chat", 0);
         _zumComputer = Umschalter("Computer", _zumChat.Right + 24);
@@ -92,8 +92,9 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
         _nummer.Value = m.Abgleichnummer;
         (_telefon.Text, _telefon.Enabled) = (m.Rueckruf ?? "Keine Nummer", m.Rueckruf is not null);
         (_mail.Text, _mail.Enabled) = (m.Mail ?? "Keine E-Mail", Mailadresse.Gueltig(m.Mail));
-        _anydesk.Enabled = m.AnyDesk.Count > 0;
-        _anydesk.Text = m.AnyDesk switch { [] => "Kein AnyDesk", [var eins] => $"AnyDesk {eins.LesbareId()}", var viele => $"AnyDesk, {viele.Count} Zugänge" };
+        var zugaenge = m.Zugaenge();
+        _fern.Enabled = zugaenge.Count > 0;
+        _fern.Text = zugaenge switch { [] => "Keine Fernwartung", [var eins] => $"{eins.Programm()} {eins.LesbareId()}", var viele => $"Fernwartung, {viele.Count} Zugänge" };
         _zumComputer.Text = m.HatScreenshot ? "Computer und Foto" : "Computer";
         _zumComputer.Anpassen();
         KnoepfeSetzen();
@@ -180,7 +181,7 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
     }
 
     private void FernwartungStarten() {
-        if (_meldung is not { AnyDesk: { Count: > 0 } ziele }) {
+        if (_meldung?.Zugaenge() is not { Count: > 0 } ziele) {
             return;
         }
         if (ziele is [var eins]) {
@@ -194,16 +195,16 @@ internal sealed class MeldungAnsicht : ScrollHostPanel {
             var text = $"{ziel.LesbareId()}  {ziel.Name}{(ziel.Hinweis is null ? "" : $", {ziel.Hinweis}")}".Replace("&", "&&", StringComparison.Ordinal);
             _zugaenge.Items.Add(text, null, (_, _) => Verbinden(ziel));
         }
-        _zugaenge.Show(_anydesk, new Point(0, _anydesk.Height));
+        _zugaenge.Show(_fern, new Point(0, _fern.Height));
     }
 
-    private void Verbinden(AnyDeskZiel ziel) {
+    private void Verbinden(Fernziel ziel) {
         // Adresse() lässt nur Ziffern durch. Der Text stammt vom PC des Kunden und wird hier zum Programmaufruf.
         if (ziel.Adresse() is not { } adresse || !Aufruf.Oeffnen(adresse)) {
             Zwischenablage.Kopieren(ziel.Id);
-            Melden("AnyDesk ließ sich nicht starten. Die ID liegt in der Zwischenablage.");
+            Melden($"{ziel.Programm()} ließ sich nicht starten. Die ID liegt in der Zwischenablage.");
         } else if (ziel.Hinweis is { } hinweis) {
-            Melden($"AnyDesk beim Kunden: {hinweis}");
+            Melden($"{ziel.Programm()} beim Kunden: {hinweis}");
         }
     }
 

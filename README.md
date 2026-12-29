@@ -34,7 +34,7 @@ Einen neuen Stand der Bibliotheken übernimmt `git submodule update --remote`, d
 
 ## Release
 
-Ein Tag wie `v0.15.2` testet und baut auf GitHub und legt einen Entwurf für das Release an. Das Tag bestimmt
+Ein Tag wie `v0.16.0` testet und baut auf GitHub und legt einen Entwurf für das Release an. Das Tag bestimmt
 die Version, der Server für die Tests kommt aus dem Zweig `main` von SendHelpWeb. Schlägt ein Test fehl, entsteht kein Entwurf. Danach fehlt nur noch die signierte Datei vom eigenen PC:
 
 1. `./bauen.ps1` ausführen.
@@ -74,7 +74,7 @@ angezeigt. Beim ersten Start fragt SendHelp danach und nach der Adresse des Serv
 - Beim Deinstallieren bleibt die Verbindung zum Server gespeichert, außer man lässt sie auf Nachfrage mit löschen.
 - Der Empfänger braucht auf dem Server mindestens Version 0.9.0.
 
-Der AnyDesk-Knopf öffnet den Client, der auf diesem PC für `anydesk:`-Links eingetragen ist.
+Der Knopf für die Fernwartung öffnet AnyDesk oder TeamViewer, je nachdem, was beim Kunden läuft. Hat er mehreres, fragt SendHelp nach.
 
 ## Lizenz
 

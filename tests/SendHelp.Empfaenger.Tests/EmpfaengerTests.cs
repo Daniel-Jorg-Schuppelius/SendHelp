@@ -93,7 +93,7 @@ public sealed class EmpfaengerTests {
         using var platz = await server.Arbeitsplatz(server.Kundencodes.KundeAnlegen("Muster GmbH"));
         var m = server.Meldung(Dringlichkeit.Arbeitsunfaehig) with {
             Diagnose = JsonSerializer.SerializeToElement(new Vertrag.Diagnose([new(DiagnoseSchluessel.Fernwartung, "Fernwartung",
-                [new("AnyDesk", "1 234 567 890"), new("AnyDesk, Alias", "pc7@ad"), new("Böse", "123 456 789 & calc")])]), JsonSerializerOptions.Web),
+                [new("AnyDesk", "1 234 567 890"), new("AnyDesk, Alias", "pc7@ad"), new("TeamViewer", "987 654 321"), new("Böse", "123 456 789 & calc")])]), JsonSerializerOptions.Web),
         };
         await platz.Melden(m);
 
@@ -102,6 +102,7 @@ public sealed class EmpfaengerTests {
         Assert.True(liste.Uebernehmen(await dienst.SeitAsync(0)));
         var ziel = Assert.Single(Assert.Single(liste.Offene).AnyDesk);
         Assert.Equal(("1 234 567 890", "anydesk:1234567890"), (ziel.LesbareId(), ziel.Adresse()));
+        Assert.Equal(["anydesk:1234567890", "teamviewer10://control?device=987654321"], liste.Offene[0].Zugaenge().Select(z => z.Adresse()));
 
         liste.Uebernehmen(await dienst.SetzenAsync(m.Id, new StatusAenderung(MeldungsStatus.Erledigt, null, "Neustart half.")));
         Assert.Empty(liste.Offene);
@@ -238,8 +239,8 @@ public sealed class EmpfaengerTests {
     [InlineData("123456789 --with-password", false)]
     [InlineData("١٢٣٤٥٦٧٨٩", false)]
     [InlineData("", false)]
-    public void AnyDeskAdresseEntstehtNurAusZiffern(string id, bool erlaubt) =>
-        Assert.Equal(erlaubt, new AnyDeskZiel("AnyDesk", id, null).Adresse() is not null);
+    public void AdresseEntstehtNurAusZiffern(string id, bool erlaubt) =>
+        Assert.Equal((erlaubt, erlaubt), (new Fernziel("AnyDesk", id, null).Adresse() is not null, new Fernziel("TeamViewer", id, null).Adresse() is not null));
 
     [Fact]
     public void EinstellungenLiegenVerschluesseltAb() {
