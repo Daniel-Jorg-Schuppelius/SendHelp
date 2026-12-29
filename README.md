@@ -34,7 +34,7 @@ Einen neuen Stand der Bibliotheken übernimmt `git submodule update --remote`, d
 
 ## Release
 
-Ein Tag wie `v0.15.1` testet und baut auf GitHub und legt einen Entwurf für das Release an. Das Tag bestimmt
+Ein Tag wie `v0.15.2` testet und baut auf GitHub und legt einen Entwurf für das Release an. Das Tag bestimmt
 die Version, der Server für die Tests kommt aus dem Zweig `main` von SendHelpWeb. Schlägt ein Test fehl, entsteht kein Entwurf. Danach fehlt nur noch die signierte Datei vom eigenen PC:
 
 1. `./bauen.ps1` ausführen.
