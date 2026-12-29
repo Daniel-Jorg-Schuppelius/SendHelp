@@ -15,6 +15,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="DesktopClasses.Oberflaeche" />
+    <Using Include="DesktopClasses.Updates" />
     <Using Include="SendHelp.Vertrag" />
     <!-- Der Empfänger wird gegen den echten Dienst geprüft, nicht gegen eine Nachbildung. -->
     <Compile Include="$(SendHelpWeb)tests\SendHelp.Server.Tests\Testdienst.cs" Link="Testdienst.cs" />

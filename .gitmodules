@@ -1,0 +1,6 @@
+[submodule "bibliotheken/netDesktopClasses"]
+	path = bibliotheken/netDesktopClasses
+	url = https://github.com/DSchuppelius/netDesktopClasses
+[submodule "bibliotheken/netSendHelpClasses"]
+	path = bibliotheken/netSendHelpClasses
+	url = https://github.com/Daniel-Jorg-Schuppelius/netSendHelpClasses

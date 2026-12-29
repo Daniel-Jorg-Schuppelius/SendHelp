@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: SendHelp
+          submodules: true
           persist-credentials: false
 
       # Der echte Dienst für die Tests, siehe Directory.Build.props.

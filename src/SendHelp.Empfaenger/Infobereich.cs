@@ -40,7 +40,7 @@ internal sealed partial class Infobereich : ApplicationContext {
         _menue.Items.Add(mitWindows);
         // Bei jedem Öffnen neu gelesen, denn auch der Task-Manager kann ihn abschalten.
         _menue.Opening += (_, _) => mitWindows.Checked = autostart.An;
-        _updates = new Programmupdate(Programmupdate.NeuerHttpClient("SendHelp"), "SendHelp", _ => "SendHelp.exe", _programm);
+        _updates = new Programmupdate(Programmupdate.NeuerHttpClient("SendHelp"), "Daniel-Jorg-Schuppelius", "SendHelp", _ => "SendHelp.exe", _programm);
         _updatePunkt.Click += async (_, _) => await (_update is { } neu ? UpdateEinspielenAsync(neu) : UpdateSuchenAsync(gefragt: true));
         _menue.Items.Add(_updatePunkt);
         _menue.Items.Add(new ToolStripSeparator());

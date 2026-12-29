@@ -9,16 +9,17 @@ Der Dienst und die Webübersicht liegen in [SendHelpWeb](https://github.com/Dani
 | Ordner | Inhalt |
 |---|---|
 | `src/SendHelp.Empfaenger` | Das Programm |
-| `src/SendHelp.Oberflaeche` | Oberfläche, gemeinsam mit GetHelp. `DataSend` ist aus DataSend übernommen |
-| `src/SendHelp.Vertrag` | Datenklassen der Schnittstelle, gemeinsam mit GetHelp. Der Dienst hat seine eigene Fassung |
+| `bibliotheken` | Submodule: [netDesktopClasses](https://github.com/DSchuppelius/netDesktopClasses) (Oberfläche, Updates) und [netSendHelpClasses](https://github.com/Daniel-Jorg-Schuppelius/netSendHelpClasses) (Chat, Computerangaben, Schnittstelle) |
 | `installer` | Setup |
 | `tests` | Das Programm wird gegen den echten Dienst aus SendHelpWeb geprüft |
 
 ## Bauen
 
-Gebraucht werden Windows und das .NET-10-SDK. Das Programm baut für sich allein:
+Gebraucht werden Windows und das .NET-10-SDK. Das Programm baut für sich allein, die Bibliotheken kommen als Submodule mit:
 
 ```powershell
+git clone --recurse-submodules https://github.com/Daniel-Jorg-Schuppelius/SendHelp
+cd SendHelp
 dotnet run --project src/SendHelp.Empfaenger
 ```
 
@@ -28,6 +29,8 @@ Für die Tests und die Projektmappe gehört SendHelpWeb in den Ordner daneben:
 git clone https://github.com/Daniel-Jorg-Schuppelius/SendHelpWeb ../SendHelpWeb
 dotnet test
 ```
+
+Einen neuen Stand der Bibliotheken übernimmt `git submodule update --remote`, danach testen und einchecken. Bis dahin bleibt der bisherige.
 
 ## Release
 

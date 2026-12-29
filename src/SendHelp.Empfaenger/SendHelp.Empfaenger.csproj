@@ -6,15 +6,19 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SendHelp</AssemblyName>
     <RootNamespace>SendHelp.Empfaenger</RootNamespace>
-    <ApplicationIcon>..\SendHelp.Oberflaeche\sendhelp.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\bibliotheken\netSendHelpClasses\src\SendHelp.Oberflaeche\sendhelp.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <Version>0.15.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="DesktopClasses.Oberflaeche" />
+    <Using Include="DesktopClasses.Updates" />
     <Using Include="SendHelp.Oberflaeche" />
-    <ProjectReference Include="..\SendHelp.Oberflaeche\SendHelp.Oberflaeche.csproj" />
-    <ProjectReference Include="..\SendHelp.Vertrag\SendHelp.Vertrag.csproj" />
+    <ProjectReference Include="..\..\bibliotheken\netDesktopClasses\src\DesktopClasses.Oberflaeche\DesktopClasses.Oberflaeche.csproj" />
+    <ProjectReference Include="..\..\bibliotheken\netDesktopClasses\src\DesktopClasses.Updates\DesktopClasses.Updates.csproj" />
+    <ProjectReference Include="..\..\bibliotheken\netSendHelpClasses\src\SendHelp.Oberflaeche\SendHelp.Oberflaeche.csproj" />
+    <ProjectReference Include="..\..\bibliotheken\netSendHelpClasses\src\SendHelp.Vertrag\SendHelp.Vertrag.csproj" />
     <InternalsVisibleTo Include="SendHelp.Empfaenger.Tests" />
   </ItemGroup>
 

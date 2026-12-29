@@ -1,5 +1,0 @@
-# Aus DataSend übernommen, dort gelten andere Regeln. Unverändert lassen erleichtert spätere Abgleiche.
-[DataSend/*.cs]
-dotnet_diagnostic.CA1305.severity = none
-dotnet_diagnostic.CA1725.severity = none
-dotnet_diagnostic.CA1806.severity = none
