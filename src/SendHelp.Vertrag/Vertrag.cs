@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace SendHelp.Vertrag;
 
-// Datenklassen der Schnittstelle /api/v1. Dienst, Client und Empfänger benutzen dieselben.
+// Datenklassen der Schnittstelle /api/v1. GetHelp und SendHelp benutzen dieselben, der Dienst hat eine eigene
+// Fassung in SendHelpWeb. Neue Felder gehören in beide.
 // Alle Zeiten sind UTC.
 
 [JsonConverter(typeof(KleinbuchstabenConverter<Dringlichkeit>))]
